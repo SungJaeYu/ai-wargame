@@ -275,7 +275,9 @@ function updateSeen(){
   if(ch)bump();
 }
 const canTrack=(z,a)=>(z.em&&dist(z.i,a.i)<=(a.k==='ftrS'?Math.floor(radR(z,low(a))/2):radR(z,low(a))))||(!jammed(z)&&airSeen(z.s,a));
-const cmdAt=(s,h)=>!jamAt(s,h)&&(dist(h,base(s))<=HQ_R||state.units.some(c=>c.hp>0&&c.s===s&&c.k==='cp'&&dist(c.i,h)<=CP_R));
+/* 네트워크 지휘: 거리 제한 없음. 재밍 칸이거나 지휘 마비(지휘소 피격 직후) 중이면 수도 근처만 지휘됨 */
+const c2Down=s=>!!(state.c2&&state.c2[s]>0);
+const cmdAt=(s,h)=>!jamAt(s,h)&&(dist(h,base(s))<=HQ_R||!c2Down(s));
 const inCmd=u=>isA(u)||isN(u)||u.k==='sof'||u.k==='cp'||u.k==='wing'||cmdAt(u.s,u.i);
 const supAt=(s,h)=>state.cities.some(c=>c.o===s&&dist(c.i,h)<=CITY_SUP)||state.units.some(t=>t.hp>0&&t.s===s&&(t.k==='sup'&&dist(t.i,h)<=SUP_R||t.k==='dep'&&dist(t.i,h)<=3));
 const inSup=u=>isA(u)||isN(u)||u.k==='sof'||u.k==='wing'||supAt(u.s,u.i);
@@ -784,7 +786,20 @@ function upkeep(s){
     u.mv=u.fi=u.mp=0;
   }
 }
+function c2Tick(){
+  state.c2??={B:0,R:0};state.cpN??={};
+  for(const s of['B','R']){
+    if(state.c2[s]>0)state.c2[s]--;
+    const n=state.units.filter(u=>u.s===s&&u.k==='cp'&&u.hp>0).length,was=state.cpN[s]??n;
+    if(n<was){const t=n>0?1:2;state.c2[s]=Math.max(state.c2[s],t);
+      if(state.eco)state.eco[s].sup=Math.max(0,state.eco[s].sup-3);
+      state.ev[s].push(`턴${state.turn} 지휘소 피격 · 지휘 체계 마비 ${t}턴 (수도 ${HQ_R}칸 밖 지상군은 이동·공격 동시 불가) · 지지도 −3`);
+      state.ev[foe(s)].push(`턴${state.turn} 적 지휘소 파괴 확인 · 적 지휘 마비 ${t}턴`);}
+    state.cpN[s]=n;
+  }
+}
 function endTurn(){
+  c2Tick();
   upkeep('B');upkeep('R');
   economy();
   bump();updateSeen();checkOver();
@@ -1015,7 +1030,7 @@ function decideSup(u){
     if(u.k==='rdr'&&sams.some(x=>dist(x.i,h)<=2))sc+=2;
     if(u.k==='dcy'&&sams.length){const d=Math.min(...sams.map(x=>dist(x.i,h)));sc+=d>=2&&d<=4?2:d<2?-2:0}
     if(u.k==='abm')sc+=gr.filter(x=>dist(x.i,h)<=ICP.ABR).reduce((a,x)=>a+PRIO[x.k]*.12,0)-(gr.some(x=>x.k==='abm'&&dist(x.i,h)<3)?3:0);
-    if(u.k==='cp')sc+=gr.filter(x=>dist(x.i,h)<=CP_R&&dist(x.i,hq)>HQ_R).length*1.2;
+    if(u.k==='cp')sc-=gThreat(u,h,fg)*4;
     if(u.k==='cdm'){const sea=NB[h].filter(j=>state.m[j]==='s').length;sc+=sea?3:-4;const pt=portOf(s);if(pt>=0)sc-=dist(h,pt)*.4}
     if(u.k==='sam'||u.k==='abm')sc+=gr.filter(x=>isFac(x)&&dist(x.i,h)<=3).length*.8;
     if(u.k==='sup')sc+=gr.filter(x=>dist(x.i,h)<=SUP_R).reduce((a,x)=>a+(x.k==='msl'||x.k==='spg'?1.6:.8),0)+(gr.some(x=>MAG[x.k]&&Object.keys(MAG[x.k]).some(t=>mg(x,t)<MAG[x.k][t])&&dist(x.i,h)<=1)?4:0);
@@ -1067,7 +1082,7 @@ function actJam(u,sty,out,notes){
 }
 function actDcy(u,sty,out,notes){setEm(u,1,out);supMove(u,out,notes);out.why='방공포 신호 위장'+(out.mv?', 그럴듯한 위치로 이동':'')}
 function actAbm(u,sty,out,notes){const s=u.s,rOn=alive(s).some(r=>(r.k==='rdr'||r.k==='aew')&&r.em&&!r.ld&&!jammed(r));setEm(u,sty==='A'||!rOn||jammed(u),out);supMove(u,out,notes);const n=alive(s).filter(x=>!isA(x)&&x!==u&&dist(x.i,u.i)<=ICP.ABR).length;out.why=`${u.em?'요격 레이더 방사':'무방사(데이터링크)'} · 반경 ${ICP.ABR} 아군 ${n}개 미사일 방어 · 요격탄 ${u.sh}/3`}
-function actCp(u,sty,out,notes){supMove(u,out,notes);const n=alive(u.s).filter(x=>!isA(x)&&x!==u&&dist(x.i,u.i)<=CP_R).length;out.why=`지휘 반경 안 아군 ${n}개`}
+function actCp(u,sty,out,notes){supMove(u,out,notes);out.why=c2Down(u.s)?`지휘 체계 복구 중 (${state.c2[u.s]}턴)`:'후방 은폐, 네트워크 지휘 유지'}
 function actSup(u,sty,out,notes){supMove(u,out,notes);const n=alive(u.s).filter(x=>!isA(x)&&x!==u&&dist(x.i,u.i)<=SUP_R).length;out.why=`보급 반경 안 아군 ${n}개`}
 function engTry(u,sty,out){
   if(!engCan(u))return false;
