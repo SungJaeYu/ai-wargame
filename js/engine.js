@@ -790,7 +790,7 @@ function endTurn(){
   bump();updateSeen();checkOver();
   if(state.over)return;
   for(const c of state.cities)if(c.o&&c.kind!=='town')state.vp[c.o]+=c.hq?2:1;
-  if(state.turn>=MAXT){const b=state.vp.B,r=state.vp.R;state.over={w:b>r?'B':r>b?'R':'D',how:`${MAXT}턴 종료 · 승점 ${b} : ${r}`};return}
+  if(state.turn>=MAXT){const b=state.vp.B,r=state.vp.R;state.over={w:'D',how:`${MAXT}턴 장기전 · 휴전(무승부) · 승점 ${b} : ${r}`,lead:b>r?'B':r>b?'R':'D'};return}
   state.turn++;
   for(const z of state.units){if(z.hp<=0)continue;if(['sam','shd','ddg','ffg'].includes(z.k))z.sh=2;if(z.k==='abm')z.sh=3;z.rx=0}
   bump();updateSeen();
