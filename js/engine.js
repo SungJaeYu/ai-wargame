@@ -42,7 +42,7 @@ const U={
   ifv:{n:'보병전투차',d:'g',atk:5,def:5,mv:4,vis:2,hp:10},
   mlrs:{n:'다연장로켓',d:'g',atk:9,def:2,mv:4,vis:1,hp:6,ret:0},
   atg:{n:'대전차팀',d:'g',atk:5,def:4,mv:3,vis:2,hp:6,ret:2},
-  fpv:{n:'FPV 드론팀',d:'g',atk:6,def:2,mv:3,vis:3,hp:4,ret:1},
+  fpv:{n:'FPV 드론팀',d:'g',atk:5,def:2,mv:3,vis:3,hp:4,ret:1},
   cdm:{n:'해안 대함미사일',d:'g',atk:9,def:2,mv:3,vis:1,hp:6,ret:0},
   bmb:{n:'폭격기',d:'a',atk:9,def:3,mv:6,vis:2,hp:10,fuel:3},
   fG:{n:'지상장비 공장',d:'f',atk:0,def:4,mv:0,vis:1,hp:12,ret:0},
@@ -59,7 +59,7 @@ const isFac=u=>U[u.k].d==='f';
 const FACR=[['fG',1,2],['fM',3,2],['fA',0,13],['fS',5,16],['ref',2,16],['pwr',0,5],['pwr',3,13],['npp',0,15],['sub',1,5],['sub',2,14]];
 const SUB_R=6;
 /* munitions: national stockpile, batch = one purchase */
-const MU={sh:{n:'포탄',c:4,b:12},rk:{n:'유도로켓',c:7,b:4},bm:{n:'탄도미사일',c:9,b:2},cm:{n:'순항미사일',c:10,b:4},as:{n:'대함미사일',c:8,b:4},sm:{n:'지대공미사일',c:8,b:6},sr:{n:'단거리 대공탄',c:4,b:8},ib:{n:'요격미사일',c:11,b:3},aa:{n:'공대공미사일',c:7,b:6},ag:{n:'공대지 유도탄',c:6,b:6},ar:{n:'대레이더미사일',c:7,b:4},at:{n:'대전차미사일',c:4,b:6},tp:{n:'어뢰',c:7,b:4},dr:{n:'FPV 드론',c:3,b:8}};
+const MU={sh:{n:'포탄',c:4,b:12},rk:{n:'유도로켓',c:7,b:4},bm:{n:'탄도미사일',c:10,b:2},cm:{n:'순항미사일',c:10,b:4},as:{n:'대함미사일',c:8,b:4},sm:{n:'지대공미사일',c:12,b:4},sr:{n:'단거리 대공탄',c:3,b:10},ib:{n:'요격미사일',c:14,b:3},aa:{n:'공대공미사일',c:7,b:6},ag:{n:'공대지 유도탄',c:6,b:6},ar:{n:'대레이더미사일',c:7,b:4},at:{n:'대전차미사일',c:4,b:6},tp:{n:'어뢰',c:7,b:4},dr:{n:'FPV 드론',c:3,b:8}};
 const MU0={sh:30,rk:6,bm:6,cm:4,as:10,sm:16,sr:20,ib:6,aa:24,ag:16,ar:8,at:12,tp:8,dr:12};
 const ADVM=new Set(['ib','cm']);
 const MAG={spg:{sh:6},mlrs:{rk:2},msl:{bm:2},sam:{sm:4},shd:{sr:6},abm:{ib:4},ddg:{sm:6,as:4,tp:2},ffg:{sr:4,as:2,tp:3},ssk:{tp:4},hel:{at:2},atg:{at:3},fpv:{dr:4},cdm:{as:4},bmb:{cm:4}};
@@ -78,7 +78,8 @@ const MAN=new Set(['inf','arm','eng','mar','abn','ifv']);
 const NOATK=new Set(['fG','fA','fS','fM','ref','pwr','npp','sub','site','dep','trn','abm','rdr','jam','dcy','cp','sup','wing','mnt','uav','aew','tnk','lst']);
 const STO={aam:'공대공',agm:'공대지',arm:'대레이더',asm:'공대함',tank:'연료탱크'};
 const LO={cap:['aam','aam','aam','tank'],strike:['aam','agm','agm','tank'],sead:['aam','arm','arm','tank'],mix:['aam','aam','agm','arm'],long:['aam','agm','tank','tank'],ship:['aam','asm','asm','tank']};
-const COST={inf:6,arm:12,eng:7,spg:10,msl:14,sam:14,shd:8,rdr:8,jam:9,dcy:3,cp:10,sup:6,mnt:6,abm:16,sof:9,abn:7,mar:7,ftr:18,ftrH:26,ftrS:34,eww:24,hel:12,lm:3,uav:6,aew:24,tnk:16,trn:12,ddg:28,ffg:18,ssk:22,usv:3,lst:12,wing:30,dep:15,site:0,ifv:9,mlrs:13,atg:5,fpv:4,cdm:12,bmb:36};
+const COST={inf:6,arm:16,eng:7,spg:8,msl:12,sam:18,shd:8,rdr:8,jam:6,dcy:1,cp:6,sup:5,mnt:5,abm:26,sof:9,abn:7,mar:7,ftr:14,ftrH:22,ftrS:24,eww:20,hel:12,lm:2,uav:5,aew:24,tnk:18,trn:12,ddg:30,ffg:18,ssk:24,usv:2,lst:14,wing:30,dep:15,site:0,ifv:11,mlrs:10,atg:5,fpv:4,cdm:12,bmb:30};
+const UPKR={g:.03,a:.05,n:.04};
 const BT=k=>k==='ftrS'?4:COST[k]<=7?1:COST[k]<=14?2:3;
 const ADV=new Set(['ftrS','eww','aew','abm','ddg','ssk','bmb']);
 const BUILD={bab:{k:'wing',c:30,t:3,n:'비행장'},bdp:{k:'dep',c:15,t:2,n:'보급기지'},bfg:{k:'fG',c:40,t:4,n:'지상장비 공장'},bfm:{k:'fM',c:32,t:3,n:'탄약 공장'},bref:{k:'ref',c:35,t:4,n:'정유소'},bpw:{k:'pwr',c:30,t:3,n:'화력발전소'},bsub:{k:'sub',c:12,t:2,n:'변전소'}};
@@ -472,7 +473,8 @@ function resolve(a,e,kind,ai=a.i,rf=1,rr=1){
   if(isG(a)&&!supAt(a.s,ai))A*=.7;
   if(kind==='melee'){if(a.k==='arm'&&(tm==='f'||tm==='c'))A*=.75;sup=state.units.filter(x=>x.hp>0&&x.s===a.s&&x!==a&&(x.k==='inf'||x.k==='arm')&&dist(x.i,e.i)===1).length;A*=1+Math.min(3,sup)*.15}
   if(a.k==='hel'&&e.k==='arm')A*=1.3;
-  if(kind==='atgm'&&VEH.has(e.k))A*=1.8;
+  if(kind==='atgm')A*=VEH.has(e.k)?1.8:.5;
+  if((kind==='fire'||kind==='rkt')&&(e.k==='arm'||e.k==='ifv'))A*=e.k==='arm'?.6:.8;
   if(a.k==='ifv'&&kind==='melee'&&e.k==='arm')A*=1.2;
   const D=kind==='air'||kind==='sead'?dU*se:kind==='fpv'?dU*se*Math.sqrt(T[tm].d):dU*se*T[tm].d;
   const d=Math.max(1,Math.round(3*A/D*rf));let r=0;
@@ -675,7 +677,7 @@ function economy(){
     // income
     let inc=8;for(const c of state.cities)if(c.o===s)inc+=(c.ind*2*(1-c.dmg)+(c.hq?4:0))*(c.home===s||!c.home?1:.5);
     inc=Math.round(inc*ecoMod(s)*(.6+.4*e.pr));
-    const upk=Math.round(alive(s).filter(u=>!isFac(u)).reduce((a,u)=>a+(COST[u.k]||0),0)*.03);
+    const upk=Math.round(alive(s).filter(u=>!isFac(u)).reduce((a,u)=>a+(COST[u.k]||0)*(UPKR[U[u.k].d]||.03),0));
     e.inc=inc;e.upk=upk;e.m+=inc-upk;
     if(e.m<0){e.sup=Math.max(0,e.sup-3);state.pev.push({s,pol:`재정 적자(부채 ${-e.m}) · 지지도 -3`})}
     if(e.pr<.8){const d=Math.round((1-e.pr)*4*10)/10;e.sup=Math.max(0,e.sup-d);state.pev.push({s,pol:`전력 부족(공급 ${Math.round(e.pr*100)}%) · 정전 피해 · 지지도 -${d}`})}
@@ -716,10 +718,10 @@ function aiBuy(s,sty){
   const want=[];
   if(n('cp')<P.nCp)want.push('cp');
   if(man<6)want.push(...FILLK[P.fillK]);
-  if(mf<ef+P.ftrX)want.push(e.m>=40&&!sanc(s)?'ftrS':'ftrH','ftr');
+  if(mf<Math.min(ef+P.ftrX,P.ftrCap))want.push(e.m>=40&&!sanc(s)?'ftrS':'ftrH','ftr');
   if(n('sam')<P.nSam)want.push('sam');
   if(n('abm')<1&&en.some(x=>x.k==='msl'||x.k==='mlrs'||x.k==='bmb'))want.push('abm');
-  if(n('eng')<2)want.push('eng');
+  if(n('eng')<2&&state.turn%3===1)want.push('eng');
   if(n('spg')<P.nSpg)want.push('spg');
   if(n('mlrs')<P.nMlrs)want.push('mlrs');
   if(n('msl')<P.nMsl)want.push('msl');
@@ -817,9 +819,9 @@ function sandbox(){const{log,...r}=state;const c=JSON.parse(JSON.stringify(r));c
 /* 규칙 AI 파라미터: 스타일별 기본값 + 에이전트별 덮어쓰기 */
 const PDEF={
   A:{adv:1.6,terr:6,thr:1.5,atkM:1.6,city:14,hqDef:8,infDef:2,cmdP:1,supP:1.5,airRisk:4,airThr:2,lmThr:12,mslThr:12,strM:1,teamThr:4,civA:.8,civI:2,spgHold:0,samAgg:1,airIdle:1,
-     pres:0,reserve:6,muR:.8,manCap:12,fill:50,maxBuy:3,nSpg:2,nMlrs:2,nMsl:3,nSam:2,nShd:2,nAtg:2,nFpv:2,nLm:2,ftrX:1,nEww:1,nBmb:1,bmbM:70,cybM:45,fillK:0,oilLo:45,facW:0,facCap:0,nCp:2},
+     pres:0,reserve:6,muR:.8,manCap:12,fill:50,maxBuy:3,nSpg:2,nMlrs:2,nMsl:3,nSam:2,nShd:2,nAtg:2,nFpv:2,nLm:2,ftrX:1,nEww:1,nBmb:1,bmbM:70,cybM:45,fillK:0,oilLo:45,facW:0,facCap:0,nCp:2,ftrCap:6},
   D:{adv:1.1,terr:12,thr:3,atkM:1,city:14,hqDef:16,infDef:4,cmdP:2,supP:1.5,airRisk:7,airThr:4,lmThr:16,mslThr:16,strM:1.3,teamThr:6,civA:1.6,civI:5,spgHold:1,samAgg:0,airIdle:0,
-     pres:45,reserve:6,muR:.8,manCap:14,fill:50,maxBuy:3,nSpg:2,nMlrs:1,nMsl:2,nSam:2,nShd:2,nAtg:3,nFpv:2,nLm:2,ftrX:0,nEww:0,nBmb:0,bmbM:70,cybM:999,fillK:1,oilLo:45,facW:0,facCap:0,nCp:2}
+     pres:45,reserve:6,muR:.8,manCap:14,fill:50,maxBuy:3,nSpg:2,nMlrs:1,nMsl:2,nSam:2,nShd:2,nAtg:3,nFpv:2,nLm:2,ftrX:0,nEww:0,nBmb:0,bmbM:70,cybM:999,fillK:1,oilLo:45,facW:0,facCap:0,nCp:2,ftrCap:5}
 };
 const FILLK=[['arm','ifv'],['inf','atg'],['ifv','spg'],['arm','mlrs'],['inf','fpv']];
 let AP=null;
@@ -1017,7 +1019,7 @@ function actG(u,sty,out,notes){
   if(tg){const x0=resolve(u,tg,'melee'),e=RU(tg);out.at={t:tid(u.s,e),...fight(u,e,'melee')};out.why=`${ptag(tg)} 타격 (예상 ${x0.d}${x0.r?`, 반격 ${x0.r}`:''}${x0.sup?`, 지원 ${x0.sup}`:''})`}
   if(!out.why)out.why=d.why||(d.h===from?(d.thr>2?'위협 커서 현 위치 고수':'현 위치 유지·회복'):T[state.m[d.h]].d>1.2?`${T[state.m[d.h]].n} 거점 확보`:'목표 도시로 전진');
 }
-const WANT={mlrs:4,cdm:6,abm:5,spg:3,msl:4,sam:3,shd:2,rdr:5,jam:3,dcy:3,cp:5,sup:4,eng:3,mnt:4};
+const WANT={mlrs:4,cdm:6,abm:6,spg:3,msl:5,sam:5,shd:3,rdr:5,jam:3,dcy:3,cp:5,sup:4,eng:3,mnt:4};
 function decideSup(u){
   const s=u.s,R=reach(u),fg=visP(s).filter(e=>!air(e)),pos=[...fg.filter(e=>MAN.has(e.k)||e.k==='spg').map(e=>e.i),...ghosts(s).filter(g=>!g.a&&MAN.has(g.k)).map(g=>g.i)];
   const own=alive(s).filter(x=>MAN.has(x.k)),ehq=base(foe(s)),hq=base(s),gr=alive(s).filter(x=>!isA(x)&&x!==u);
