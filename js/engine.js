@@ -70,7 +70,7 @@ const OIL={ftr:1.5,ftrH:1.8,ftrS:1.8,eww:1.5,hel:.75,lm:0,uav:.45,aew:1.5,trn:1.
 const PROD={inf:'P',eng:'P',sof:'P',abn:'P',mar:'P',atg:'P',fpv:'P',arm:'G',ifv:'G',spg:'G',mlrs:'G',msl:'G',sam:'G',shd:'G',abm:'G',rdr:'G',jam:'G',dcy:'G',cp:'G',sup:'G',mnt:'G',cdm:'G',ftr:'A',ftrH:'A',ftrS:'A',eww:'A',hel:'A',uav:'A',aew:'A',tnk:'A',trn:'A',bmb:'A',ddg:'S',ffg:'S',ssk:'S',usv:'S',lst:'S',lm:'M'};
 const PF={G:'fG',A:'fA',S:'fS',M:'fM'},LINES={fG:2,fA:1,fS:1,fM:3};
 const PWD={fG:3,fA:3,fS:3,fM:3,ref:2};
-const ROSTER=[['inf',3,7],['inf',3,9],['inf',1,8],['arm',4,7],['arm',4,9],['eng',5,8],['spg',2,7],['msl',0,8],['sam',3,8],['shd',4,8],['rdr',0,7],['jam',2,9],['dcy',0,9],['cp',2,6],['sup',3,10],['wing',1,12],['mnt',1,11],['ftr',1,12],['ftr',1,12],['ftrH',1,12],['hel',1,12],['lm',1,12],['lm',1,12],['uav',1,12],['aew',1,12],['tnk',1,12],['ddg',4,17],['ffg',5,17],['ssk',4,19],['usv',3,17],['usv',6,18],['usv',7,19],['lst',4,16],['mar',4,16],['abm',2,10],['sof',7,4],['trn',1,12],['abn',1,12],['ifv',5,10],['mlrs',1,9],['atg',5,6],['fpv',4,10],['cdm',6,15],['bmb',1,12]];
+const ROSTER=[['inf',3,7],['inf',3,9],['inf',1,8],['arm',4,7],['arm',4,9],['eng',5,8],['spg',2,7],['msl',0,8],['sam',3,8],['shd',4,8],['rdr',0,7],['jam',2,9],['dcy',0,9],['cp',2,6],['sup',3,10],['wing',1,12],['mnt',1,11],['ftr',1,12],['ftr',1,12],['ftrH',1,12],['hel',1,12],['lm',1,12],['lm',1,12],['uav',1,12],['aew',1,12],['tnk',1,12],['ddg',4,17],['ffg',5,17],['ssk',4,19],['usv',3,17],['usv',6,18],['usv',7,19],['lst',4,16],['mar',4,16],['abm',2,10],['sof',7,4],['trn',1,12],['abn',1,12],['ifv',5,10],['mlrs',1,9],['atg',5,6],['fpv',4,10],['cdm',6,15],['bmb',1,12],['cp',0,10]];
 const AB=[1,12],PORT=[4,16];
 const EMIT=new Set(['sam','rdr','jam','dcy','aew','ddg','abm','eww']);
 const LOW=new Set(['hel','lm']);
@@ -276,7 +276,7 @@ function updateSeen(){
 }
 const canTrack=(z,a)=>(z.em&&dist(z.i,a.i)<=(a.k==='ftrS'?Math.floor(radR(z,low(a))/2):radR(z,low(a))))||(!jammed(z)&&airSeen(z.s,a));
 /* 네트워크 지휘: 거리 제한 없음. 재밍 칸이거나 지휘 마비(지휘소 피격 직후) 중이면 수도 근처만 지휘됨 */
-const c2Down=s=>!!(state.c2&&state.c2[s]>0);
+const c2Down=s=>!!(state.c2&&state.c2[s]>0)||!state.units.some(u=>u.s===s&&u.k==='cp'&&u.hp>0);
 const cmdAt=(s,h)=>!jamAt(s,h)&&(dist(h,base(s))<=HQ_R||!c2Down(s));
 const inCmd=u=>isA(u)||isN(u)||u.k==='sof'||u.k==='cp'||u.k==='wing'||cmdAt(u.s,u.i);
 const supAt=(s,h)=>state.cities.some(c=>c.o===s&&dist(c.i,h)<=CITY_SUP)||state.units.some(t=>t.hp>0&&t.s===s&&(t.k==='sup'&&dist(t.i,h)<=SUP_R||t.k==='dep'&&dist(t.i,h)<=3));
@@ -714,6 +714,7 @@ function aiBuy(s,sty){
   for(const[t]of lack.slice(0,3))tryB('mu:'+t,0);
   // 3. units
   const want=[];
+  if(n('cp')<P.nCp)want.push('cp');
   if(man<6)want.push(...FILLK[P.fillK]);
   if(mf<ef+P.ftrX)want.push(e.m>=40&&!sanc(s)?'ftrS':'ftrH','ftr');
   if(n('sam')<P.nSam)want.push('sam');
@@ -791,10 +792,12 @@ function c2Tick(){
   for(const s of['B','R']){
     if(state.c2[s]>0)state.c2[s]--;
     const n=state.units.filter(u=>u.s===s&&u.k==='cp'&&u.hp>0).length,was=state.cpN[s]??n;
-    if(n<was){const t=n>0?1:2;state.c2[s]=Math.max(state.c2[s],t);
+    if(n<was){
       if(state.eco)state.eco[s].sup=Math.max(0,state.eco[s].sup-3);
-      state.ev[s].push(`턴${state.turn} 지휘소 피격 · 지휘 체계 마비 ${t}턴 (수도 ${HQ_R}칸 밖 지상군은 이동·공격 동시 불가) · 지지도 −3`);
-      state.ev[foe(s)].push(`턴${state.turn} 적 지휘소 파괴 확인 · 적 지휘 마비 ${t}턴`);}
+      if(n>0){state.c2[s]=Math.max(state.c2[s],1);state.ev[s].push(`턴${state.turn} 지휘소 피격 · 예비 지휘소 인계, 지휘 마비 1턴 · 지지도 −3`)}
+      else state.ev[s].push(`턴${state.turn} 지휘소 전멸 · 새 지휘소 확보 전까지 지휘 마비 (수도 ${HQ_R}칸 밖 지상군은 이동·공격 동시 불가) · 지지도 −3`);
+      state.ev[foe(s)].push(`턴${state.turn} 적 지휘소 파괴 확인${n>0?' · 적 지휘 마비 1턴':' · 적 지휘소 전멸'}`);}
+    if(n>0&&was===0)state.ev[s].push(`턴${state.turn} 지휘소 확보 · 지휘 복구`);
     state.cpN[s]=n;
   }
 }
@@ -814,9 +817,9 @@ function sandbox(){const{log,...r}=state;const c=JSON.parse(JSON.stringify(r));c
 /* 규칙 AI 파라미터: 스타일별 기본값 + 에이전트별 덮어쓰기 */
 const PDEF={
   A:{adv:1.6,terr:6,thr:1.5,atkM:1.6,city:14,hqDef:8,infDef:2,cmdP:1,supP:1.5,airRisk:4,airThr:2,lmThr:12,mslThr:12,strM:1,teamThr:4,civA:.8,civI:2,spgHold:0,samAgg:1,airIdle:1,
-     pres:0,reserve:6,muR:.8,manCap:12,fill:50,maxBuy:3,nSpg:2,nMlrs:2,nMsl:3,nSam:2,nShd:2,nAtg:2,nFpv:2,nLm:2,ftrX:1,nEww:1,nBmb:1,bmbM:70,cybM:45,fillK:0,oilLo:45,facW:0,facCap:0},
+     pres:0,reserve:6,muR:.8,manCap:12,fill:50,maxBuy:3,nSpg:2,nMlrs:2,nMsl:3,nSam:2,nShd:2,nAtg:2,nFpv:2,nLm:2,ftrX:1,nEww:1,nBmb:1,bmbM:70,cybM:45,fillK:0,oilLo:45,facW:0,facCap:0,nCp:2},
   D:{adv:1.1,terr:12,thr:3,atkM:1,city:14,hqDef:16,infDef:4,cmdP:2,supP:1.5,airRisk:7,airThr:4,lmThr:16,mslThr:16,strM:1.3,teamThr:6,civA:1.6,civI:5,spgHold:1,samAgg:0,airIdle:0,
-     pres:45,reserve:6,muR:.8,manCap:14,fill:50,maxBuy:3,nSpg:2,nMlrs:1,nMsl:2,nSam:2,nShd:2,nAtg:3,nFpv:2,nLm:2,ftrX:0,nEww:0,nBmb:0,bmbM:70,cybM:999,fillK:1,oilLo:45,facW:0,facCap:0}
+     pres:45,reserve:6,muR:.8,manCap:14,fill:50,maxBuy:3,nSpg:2,nMlrs:1,nMsl:2,nSam:2,nShd:2,nAtg:3,nFpv:2,nLm:2,ftrX:0,nEww:0,nBmb:0,bmbM:70,cybM:999,fillK:1,oilLo:45,facW:0,facCap:0,nCp:2}
 };
 const FILLK=[['arm','ifv'],['inf','atg'],['ifv','spg'],['arm','mlrs'],['inf','fpv']];
 let AP=null;
