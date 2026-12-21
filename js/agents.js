@@ -41,6 +41,12 @@ const AGENTS={
   greedy:{n:'탐욕 AI',d:'제자리 최선 사격, 기동 부대만 전진',plan:s=>planGreedy(s)},
   random:{n:'무작위',d:'무작위 이동·사격·구매 (하한선)',plan:s=>planRandom(s)}
 };
+/* 리그 탐색(tools/tune.js)으로 찾고 새 시드로 검증(tools/validate.js)한 규칙 AI 파라미터 */
+const TUNED=[
+  {k:"tA",n:"탐색 AI · 강습",d:"리그 탐색 1위(공세 기반). 전투기·장거리 방공 추가 구매 없이 대전차·FPV·자폭드론·단거리 방공에 돈을 다 쓴다. 공병은 항상 진지 구축, 산업시설 타격 가중. 검증 승률 ruleA 81% · ruleD 63%",base:"A",p:{"adv":1.8,"terr":2.69,"thr":0.71,"atkM":2.2,"city":14.92,"hqDef":4,"infDef":1.96,"cmdP":3,"supP":1.25,"airRisk":4.48,"airThr":6.93,"lmThr":9.73,"mslThr":15.42,"strM":0.94,"teamThr":9,"civA":1.35,"civI":2.44,"spgHold":1,"samAgg":0,"airIdle":1,"pres":33.33,"reserve":1.79,"muR":0.4,"manCap":10,"fill":31.43,"maxBuy":5,"nSpg":0,"nMlrs":1,"nMsl":2,"nSam":0,"nShd":3,"nAtg":5,"nFpv":3,"nLm":4,"ftrX":1,"nEww":1,"nBmb":1,"bmbM":40,"cybM":184.72,"fillK":1,"oilLo":59.1,"facW":21.17,"facCap":8.29,"nCp":2,"ftrCap":0,"mobLo":0,"mobHi":63.44,"mobSup":62.61,"fortThr":0,"digStay":1.39,"focusF":3.43}},
+  {k:"tC",n:"탐색 AI · 소모전",d:"리그 탐색(방어 기반). 탄력 방어와 비슷하나 자폭드론 대응이 더 공격적. 검증 승률 ruleA 84% · ruleD 66%",base:"D",p:{"adv":1.8,"terr":2.69,"thr":0.89,"atkM":2.4,"city":14.92,"hqDef":5.97,"infDef":1.74,"cmdP":2.45,"supP":1.25,"airRisk":3.06,"airThr":1.35,"lmThr":9.73,"mslThr":17.73,"strM":1,"teamThr":5.93,"civA":1.35,"civI":2.44,"spgHold":1,"samAgg":0,"airIdle":0,"pres":38.07,"reserve":1.79,"muR":1.06,"manCap":7,"fill":47.33,"maxBuy":5,"nSpg":1,"nMlrs":1,"nMsl":2,"nSam":0,"nShd":3,"nAtg":2,"nFpv":3,"nLm":4,"ftrX":1,"nEww":1,"nBmb":1,"bmbM":67.88,"cybM":200,"fillK":1,"oilLo":51.39,"facW":20.4,"facCap":0,"nCp":2,"ftrCap":0,"mobLo":20.52,"mobSup":62.61,"fortThr":0,"digStay":0,"focus":0,"focusF":0.99}},
+];
+for(const t of TUNED)AGENTS[t.k]={n:t.n,d:t.d,plan:s=>planAI(s,t.base,t.p)};
 
 /* ---------- environment ---------- */
 function obsOf(s){

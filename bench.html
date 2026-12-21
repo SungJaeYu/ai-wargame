@@ -89,7 +89,7 @@ WG.play('ruleA','ruleD',seed)     // 한 판 전체 → 요약</pre>
     <h3>보상</h3>
     <p>턴마다 (VP 차 + 상대 손실 − 아군 손실/10) 변화량 ÷ 100. 종료 시 승 +1, 패 −1, 무 0.</p>
     <h3>Node / Python</h3>
-<pre>node tools/bench.js 20 ruleA,ruleD,greedy,random 1   # 헤드리스 리그
+<pre>node tools/bench.js 20 ruleA,ruleD,tA,tC,greedy 1    # 헤드리스 리그
 node tools/env-server.js                             # stdin/stdout JSON 줄 프로토콜
 python3 python/wargame_env.py                        # Gym 스타일 래퍼 예시
 python3 python/train_reinforce.py --iters 30         # 작전 태세 선택 RL 베이스라인 (numpy)</pre>
