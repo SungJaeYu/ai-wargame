@@ -17,7 +17,9 @@ node tools/bench.js 20 ruleA,ruleD,greedy,random 1
 python3 python/wargame_env.py
 ```
 
-`main` 브랜치에 푸시하면 GitHub Pages로 배포된다 (저장소 Settings → Pages → Source: GitHub Actions).
+플레이: https://sungjaeyu.github.io/ai-wargame/ · 벤치마크: https://sungjaeyu.github.io/ai-wargame/bench.html
+
+`main` 브랜치에 푸시하면 GitHub Pages(브랜치 배포)로 자동 반영된다.
 
 ## 핵심 규칙
 
