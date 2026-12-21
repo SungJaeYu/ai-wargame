@@ -72,6 +72,7 @@
 WG.legal('B')                     // {units:[{id,k,hex,moves:[hex],attacks:[{t,kind}],acts:[{ty,hexes}],loadouts?}], buy:[key]}
 const {obs, reward, done, info} = WG.step({B: ordersB, R: ordersR})
 WG.plan('ruleA','R').rec          // 내장 에이전트 명령
+WG.planParams('A',{adv:2},'B').rec // 규칙 AI + 파라미터 덮어쓰기 (WG.params()로 기본값 확인)
 WG.play('ruleA','ruleD',seed)     // 한 판 전체 → 요약</pre>
     <h3>명령 형식</h3>
 <pre>{
@@ -90,7 +91,13 @@ WG.play('ruleA','ruleD',seed)     // 한 판 전체 → 요약</pre>
     <h3>Node / Python</h3>
 <pre>node tools/bench.js 20 ruleA,ruleD,greedy,random 1   # 헤드리스 리그
 node tools/env-server.js                             # stdin/stdout JSON 줄 프로토콜
-python3 python/wargame_env.py                        # Gym 스타일 래퍼 예시</pre>
+python3 python/wargame_env.py                        # Gym 스타일 래퍼 예시
+python3 python/train_reinforce.py --iters 30         # 작전 태세 선택 RL 베이스라인 (numpy)</pre>
+    <h3>사용자 정책의 api 인자</h3>
+    <p><code>api.rule(base, over)</code>는 규칙 AI가 이번 턴에 낼 명령을 돌려준다. 이를 받아 일부만 고쳐 반환하면 된다. <code>api.params</code>는 기본 파라미터 표 {A, D}.</p>
+<pre>const o = api.rule(obs.turn &lt; 8 ? 'D' : 'A', {fortThr: 3});
+if (obs.eco.manpower &lt; 6) (o.$buy = o.$buy || []).push('mob:1');
+return o;</pre>
   </section>
 </main>
 <script src="js/bench.js"></script>

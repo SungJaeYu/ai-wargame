@@ -39,22 +39,25 @@ def softmax(z):
 
 def run_episode(args):
     """Play one game. policy: weight matrix, or int for a fixed preset. Returns trajectory."""
-    W, seed, side, opp, greedy = args
+    W, seed, side, opp, greedy, hold = args
     env = _get_env(side, opp)
     rng = np.random.default_rng(seed)
     x = env.reset(seed)
     xs, acts, rews = [], [], []
-    done = False
+    done, t = False, 0
     while not done:
-        if isinstance(W, int):
-            a = W
-        else:
-            p = softmax(x @ W)
-            a = int(p.argmax()) if greedy else int(rng.choice(len(p), p=p))
-        xs.append(x)
-        acts.append(a)
+        if t % hold == 0:  # a posture is kept for `hold` turns; only these turns are decisions
+            if isinstance(W, int):
+                a = W
+            else:
+                p = softmax(x @ W)
+                a = int(p.argmax()) if greedy else int(rng.choice(len(p), p=p))
+            xs.append(x)
+            acts.append(a)
+            rews.append(0.0)
         x, r, done, info = env.step(a)
-        rews.append(r)
+        rews[-1] += r
+        t += 1
     w = (info.get("over") or {}).get("w")
     return {"x": np.array(xs), "a": np.array(acts), "r": np.array(rews, dtype=np.float32),
             "win": 1.0 if w == side else 0.5 if w == "D" else 0.0}
@@ -68,31 +71,37 @@ def returns(r, gamma):
     return out
 
 
-def play_many(pool, W, seeds, side, opp, greedy=False):
-    return pool.map(run_episode, [(W, s, side, opp, greedy) for s in seeds])
+def play_many(pool, W, seeds, side, opp, greedy=False, hold=5):
+    return pool.map(run_episode, [(W, s, side, opp, greedy, hold) for s in seeds])
 
 
 def train(a):
     nA = len(PRESETS)
     W = np.zeros((N_FEAT, nA), dtype=np.float64)
-    base = None
     rng = random.Random(a.seed)
     with mp.Pool(a.workers) as pool:
         for it in range(1, a.iters + 1):
             t0 = time.time()
             seeds = [rng.randint(1, 99999) for _ in range(a.batch)]
-            eps = play_many(pool, W, seeds, a.side, a.opp)
+            eps = play_many(pool, W, seeds, a.side, a.opp, hold=a.hold)
             G = [returns(e["r"], a.gamma) for e in eps]
             mean_g = float(np.mean([g[0] for g in G]))
-            base = mean_g if base is None else 0.8 * base + 0.2 * mean_g
+            # per-decision baseline (batch mean of returns at the same decision index), advantages normalised
+            L = max(len(g) for g in G)
+            bt = np.array([np.mean([g[t] for g in G if len(g) > t]) for t in range(L)])
+            adv = [g - bt[:len(g)] for g in G]
+            sd = float(np.std(np.concatenate(adv))) + 1e-6
             grad = np.zeros_like(W)
             n = 0
-            for e, g in zip(eps, G):
-                for x, act, gt in zip(e["x"], e["a"], g):
+            for e, ad in zip(eps, adv):
+                for x, act, A in zip(e["x"], e["a"], ad):
                     p = softmax(x @ W)
                     d = -p
                     d[act] += 1.0
-                    grad += np.outer(x, d) * (gt - base)
+                    grad += np.outer(x, d) * (A / sd)
+                    if a.ent:  # entropy bonus keeps the policy from collapsing on a lucky posture
+                        lp = np.log(p + 1e-9)
+                        grad += a.ent * np.outer(x, -p * (lp + (-(p * lp).sum())))
                     n += 1
             W += a.lr * grad / max(1, n)
             wr = np.mean([e["win"] for e in eps])
@@ -107,7 +116,7 @@ def evaluate(a):
     W = np.load(a.eval)["W"]
     seeds = list(range(9001, 9001 + a.games))
     with mp.Pool(a.workers) as pool:
-        eps = play_many(pool, W, seeds, a.side, a.opp, greedy=True)
+        eps = play_many(pool, W, seeds, a.side, a.opp, greedy=True, hold=a.hold)
     print(f"policy (greedy) vs {a.opp}: win {np.mean([e['win'] for e in eps]):.2f} over {a.games} games")
 
 
@@ -124,7 +133,9 @@ if __name__ == "__main__":
     ap.add_argument("--iters", type=int, default=20)
     ap.add_argument("--batch", type=int, default=12)
     ap.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) - 1))
-    ap.add_argument("--lr", type=float, default=0.5)
+    ap.add_argument("--lr", type=float, default=0.3)
+    ap.add_argument("--ent", type=float, default=0.3, help="entropy bonus weight")
+    ap.add_argument("--hold", type=int, default=5, help="turns each chosen posture is kept")
     ap.add_argument("--gamma", type=float, default=0.98)
     ap.add_argument("--side", default="B")
     ap.add_argument("--opp", default="ruleA")

@@ -88,7 +88,7 @@ function sanitize(rec,s){
   return o;
 }
 function policyAgent(name,fn){
-  AGENTS[name]={n:name,d:'사용자 정책',plan:s=>{let r={};try{r=fn(obsOf(s),legalOf(s),{N,W,H,dist,lab,MU,U})||{}}catch(e){r={}}return{rec:sanitize(r,s),items:[]}}};
+  AGENTS[name]={n:name,d:'사용자 정책',plan:s=>{let r={};try{r=fn(obsOf(s),legalOf(s),{N,W,H,dist,lab,MU,U,params:PDEF,rule:(base,over)=>planAI(s,base==='A'?'A':'D',over||{}).rec})||{}}catch(e){r={}}return{rec:sanitize(r,s),items:[]}}};
 }
 function scoreOf(s){const o=foe(s),e=state.eco;return state.vp[s]-state.vp[o]+(e[o].lost-e[s].lost)/10}
 const WG={

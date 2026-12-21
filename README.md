@@ -69,6 +69,18 @@ python3 python/train_reinforce.py --iters 30 --batch 12       # REINFORCE 학습
 python3 python/train_reinforce.py --eval python/policy.npz    # 탐욕 정책 평가
 ```
 
+측정값(청군, 상대 ruleA, 시드 9001~9024, 24판, 태세 5턴 유지, 무승부 0.5):
+
+| 정책 | 승률 |
+|---|---|
+| 고정: 공세 기본 · 기동 돌파 | 0.54 |
+| 고정: 방어 기본 | 0.52 |
+| 학습 정책 (REINFORCE 50회 × 12판, 탐욕 실행) | 0.52 |
+| 고정: 항공 우세 · 화력 집중 | 0.48 |
+| 고정: 진지 고수 · 총동원 · 긴축 | 0.42 · 0.35 · 0.25 |
+
+학습 정책은 좋은 고정 태세와 비슷한 수준이다. 600판 정도로는 판 결과의 잡음이 커서 그 이상을 배우지 못한다. 엔트로피 보정 없이 학습률을 높이면 운 좋은 태세 하나로 쏠려 버린다(화력 집중 100%, 0.48). 출발점으로 쓰고, PPO나 유닛 단위 정책으로 넘어가면 된다.
+
 `gymnasium`이 설치돼 있으면 `GymMacroEnv`(Discrete 8, Box 22)를 stable-baselines3 등에 바로 넣을 수 있다.
 
 ```python
