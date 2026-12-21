@@ -57,7 +57,7 @@ WG.step({B: orders, R: orders})      // {obs, reward, done, info}
 ## 내장 에이전트
 
 - `ruleA`, `ruleD`: 공세·방어 가중치 규칙 AI. 작전 계획(주공 축)과 구매 규칙을 쓴다.
-- `tA` 탐색 AI · 강습, `tC` 탐색 AI · 소모전: 리그 탐색으로 찾은 규칙 AI 파라미터. 새 시드 검증에서 ruleA를 81%·84%로 이긴다. 근거는 `docs/unit-review.md`.
+- `tS` 탐색 AI · 전면 압박, `tA` 탐색 AI · 강습, `tC` 탐색 AI · 소모전: 리그 탐색으로 찾은 규칙 AI 파라미터. tS는 새 시드 검증에서 ruleA 94%, ruleD 84%, tA 69%. 근거는 `docs/unit-review.md`.
 - `greedy`, `random`: 하한선 기준.
 
 ## 강화학습 베이스라인 (Python)
