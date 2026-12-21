@@ -209,3 +209,11 @@ circle.trail{stroke-dasharray:none;fill:none}
 @keyframes trl{0%{opacity:.95}70%{opacity:.6}100%{opacity:0}}
 body.replaying #map{outline:2px dashed var(--amb);outline-offset:-2px}
 body.replaying #endt,body.replaying #prodBtn{opacity:.4;pointer-events:none}
+
+#tut{position:fixed;z-index:60;width:min(360px,calc(100vw - 24px));background:#141810f5;border:1px solid var(--amb);border-radius:12px;padding:14px 16px 12px;box-shadow:0 10px 30px #000a;font-size:14px;line-height:1.55}
+#tut h4{margin:2px 0 6px;font-size:16px;color:var(--amb)}
+#tut p{margin:0 0 8px}
+#tut .tn{font-size:12px;color:var(--mut)}
+#tut .tw{color:var(--ok);font-weight:600}
+#tut .row{display:flex;gap:8px;align-items:center}#tut .row span{flex:1}
+#tutHi{position:fixed;z-index:59;pointer-events:none;border:2.5px solid var(--amb);border-radius:10px;box-shadow:0 0 0 4px #ffc94d40;transition:all .25s}

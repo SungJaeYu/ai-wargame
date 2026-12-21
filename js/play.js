@@ -549,7 +549,7 @@ function renderRules(){
 /* ---------- menu ---------- */
 function openMenu(){$('menu').hidden=false;$('mResume').hidden=!state||!!state.over||mode==='menu'}
 function startGame(m,b,r,seed){
-  $('menu').hidden=true;mode=m;ctl={B:b,R:r};
+  $('menu').hidden=true;mode=m;ctl={B:b,R:r};if(m==='watch'&&tutI>=0)tutEnd();
   document.querySelectorAll('.tabs button[data-tab]').forEach(x=>x.classList.toggle('on',x.dataset.tab==='ops'));document.querySelectorAll('.pane').forEach(p=>p.hidden=p.id!=='p-ops');
   reset(seed);if(m==='watch'){running=false;renderAll()}
 }
@@ -559,11 +559,52 @@ function initMenu(){
   opt($('mOpp'),ks,'ruleA');opt($('mB'),ks,'ruleD');opt($('mR'),ks,'ruleA');
   $('mMap').onchange=()=>{$('mSeed').hidden=$('mMap').value!=='seed'};
   const seed=()=>{const v=$('mMap').value;return v==='rnd'?1+Math.floor(Math.random()*99999):v==='seed'?Math.max(1,+$('mSeed').value||1):+v};
-  $('mPlay').onclick=()=>{const me=$('mSide').value,o=$('mOpp').value;startGame('play',me==='B'?'human':o,me==='R'?'human':o,seed())};
+  $('mPlay').onclick=()=>{const me=$('mSide').value,o=$('mOpp').value;startGame('play',me==='B'?'human':o,me==='R'?'human':o,seed());let seen=1;try{seen=localStorage.getItem('wg5-tut')}catch(e){}if(!seen)setTimeout(tutStart,350)};
   $('mWatch').onclick=()=>startGame('watch',$('mB').value,$('mR').value,seed());
   $('mRules').onclick=()=>{renderRules();$('rules').hidden=false};
+  $('mTut').onclick=()=>{startGame('play','human','ruleD',4127);setTimeout(tutStart,350)};
   $('mResume').onclick=()=>{$('menu').hidden=true};
 }
+
+/* ---------- tutorial ---------- */
+const TUT=[
+  {t:'목표',b:'적 수도 점령, 적 지상군 전멸, 적 지지도 0 중 하나면 승리. 25턴이 지나면 휴전(무승부)이고 점수는 우세 판정용. 양측이 몰래 명령을 입력하고, 둘 다 확정하면 동시에 결과가 나온다.'},
+  {sel:'#res',t:'자원',b:'자금으로 생산, 유류는 이동·출격에 소모, 전력은 공장 가동률. 지지도가 0이 되면 패배. 병력은 인구에서 나오고 동원으로 늘린다. 국제 여론이 떨어지면 수입가가 오르고, 높으면 해외 원조가 들어온다.'},
+  {sel:'#map',t:'지도',b:'색칠된 영역이 영토. 도시는 돈·병력을 만들고, 공장·정유소·발전소는 따로 표시된다. 헥스에 마우스를 올리면 지형 방어 배수와 그 칸의 부대가 보인다.'},
+  {sel:'#map',t:'부대 선택',b:'아군 부대를 하나 클릭한다. 보병·기갑 같은 지상군부터 시작하면 쉽다.',w:'부대를 선택하면 다음으로 넘어간다',ok:()=>hum&&hum.sel},
+  {sel:'#ucard',t:'부대 카드',b:'체력·탄약·연료·방어 배수가 나온다. 아래 버튼으로 공격·사격·공병 작업(진지·교량·지뢰)을 고른다. 지도에 밝게 표시된 칸이 이동 가능 범위.'},
+  {sel:'#map',t:'이동·공격',b:'표시된 칸을 클릭하면 이동 명령, 적을 클릭하면 공격 명령이 들어간다. 이 단계의 결과는 가상이다. 실제 결과는 확정 후 동시 실행에서 정해진다.',w:'명령을 하나 내리면 다음으로 넘어간다',ok:()=>hum&&hum.e.items.length>0},
+  {sel:'#prodBtn',t:'생산 (P)',b:'유닛·탄약·시설을 산다. 탄약은 종류별로 생산 시간이 1~4턴 걸린다. 유닛은 병력도 소모한다. "동원·기타" 탭에서 부분·총동원을 선포하면 병력이 빨리 늘지만 지지도와 경제가 깎인다.'},
+  {sel:'aside .tabs',t:'정보 패널',b:'작전: 턴 결과 기록. 경제: 수입·유지비·탄약 재고. 부대: 전체 부대 목록. 전적: 지난 경기.'},
+  {sel:'#endt',t:'명령 확정 (Enter)',b:'확정하면 양측 명령이 동시에 실행된다. 끝난 뒤 상단 "↺ 다시 보기"(R)로 지난 턴을 다시 재생할 수 있다.'},
+  {t:'요령',b:'지휘소는 두 곳 이상 유지한다. 모두 잃으면 지휘 범위 밖 부대가 묶인다. 방공포는 전선 뒤에 둔다. 장사정 타격은 움직이는 표적에 무인기·특수부대 실시간 감시가 없으면 빗나간다. 민간 피해는 국제 여론을 깎는다. 공병으로 진지를 쌓으면 방어가 크게 오른다.'},
+];
+let tutI=-1,tutTm=0;
+function tutStart(){tutI=0;$('tut').hidden=false;tutShow();clearInterval(tutTm);tutTm=setInterval(tutTick,300)}
+function tutEnd(){tutI=-1;$('tut').hidden=true;$('tutHi').hidden=true;clearInterval(tutTm);try{localStorage.setItem('wg5-tut','1')}catch(e){}}
+function tutPlace(){
+  const st=TUT[tutI];if(!st)return;const c=$('tut'),hi=$('tutHi'),el=st.sel&&document.querySelector(st.sel);
+  const vis=el&&!el.hidden&&el.offsetParent!==null;
+  if(!vis){hi.hidden=true;c.style.left=Math.max(12,(innerWidth-c.offsetWidth)/2)+'px';c.style.top=Math.max(12,(innerHeight-c.offsetHeight)/2)+'px';return}
+  const r=el.getBoundingClientRect();hi.hidden=false;
+  Object.assign(hi.style,{left:r.left-4+'px',top:r.top-4+'px',width:r.width+8+'px',height:r.height+8+'px'});
+  const cw=c.offsetWidth,ch=c.offsetHeight;let x,y;
+  if(r.bottom+ch+16<innerHeight){y=r.bottom+12;x=r.left}
+  else if(r.top-ch-16>0){y=r.top-ch-12;x=r.left}
+  else{x=r.right-cw-16;y=r.bottom-ch-16}
+  c.style.left=Math.min(Math.max(12,x),innerWidth-cw-12)+'px';c.style.top=Math.min(Math.max(12,y),innerHeight-ch-12)+'px';
+}
+function tutShow(){
+  const st=TUT[tutI];$('tutN').textContent=`${tutI+1} / ${TUT.length}`;$('tutT').textContent=st.t;$('tutB').textContent=st.b;
+  $('tutW').hidden=!st.w;$('tutW').textContent=st.w?'▶ '+st.w:'';
+  $('tutPrev').disabled=tutI===0;$('tutNext').textContent=tutI===TUT.length-1?'끝':st.ok?'건너뛰기':'다음';
+  tutPlace();
+}
+function tutTick(){if(tutI<0)return;const st=TUT[tutI];if(st.ok&&st.ok()){tutI++;if(tutI>=TUT.length)return tutEnd();tutShow()}else tutPlace()}
+$('tutNext').onclick=()=>{if(++tutI>=TUT.length)return tutEnd();tutShow()};
+$('tutPrev').onclick=()=>{if(tutI>0){tutI--;tutShow()}};
+$('tutSkip').onclick=()=>tutEnd();
+addEventListener('resize',()=>{if(tutI>=0)tutPlace()});
 
 /* ---------- events ---------- */
 $('map').addEventListener('click',ev=>{if(replaying)return;const p=ev.target.closest('[data-i]');if(p)onHex(+p.dataset.i)});
