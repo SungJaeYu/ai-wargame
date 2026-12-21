@@ -60,6 +60,8 @@ const FACR=[['fG',1,2],['fM',3,2],['fA',0,13],['fS',5,16],['ref',2,16],['pwr',0,
 const SUB_R=6;
 /* munitions: national stockpile, batch = one purchase */
 const MU={sh:{n:'포탄',c:4,b:12},rk:{n:'유도로켓',c:7,b:4},bm:{n:'탄도미사일',c:10,b:2},cm:{n:'순항미사일',c:10,b:4},as:{n:'대함미사일',c:8,b:4},sm:{n:'지대공미사일',c:12,b:4},sr:{n:'단거리 대공탄',c:3,b:10},ib:{n:'요격미사일',c:14,b:3},aa:{n:'공대공미사일',c:7,b:6},ag:{n:'공대지 유도탄',c:6,b:6},ar:{n:'대레이더미사일',c:7,b:4},at:{n:'대전차미사일',c:4,b:6},tp:{n:'어뢰',c:7,b:4},dr:{n:'FPV 드론',c:3,b:8}};
+/* 탄약 생산 시간(턴): 포탄·드론은 빠르고 요격·탄도·순항미사일은 느리다 */
+const MUT={sh:1,sr:1,dr:1,at:1,rk:2,ag:2,aa:2,ar:2,tp:2,as:2,sm:3,bm:3,cm:3,ib:4};
 const MU0={sh:30,rk:6,bm:6,cm:4,as:10,sm:16,sr:20,ib:6,aa:24,ag:16,ar:8,at:12,tp:8,dr:12};
 const ADVM=new Set(['ib','cm']);
 const MAG={spg:{sh:6},mlrs:{rk:2},msl:{bm:2},sam:{sm:4},shd:{sr:6},abm:{ib:4},ddg:{sm:6,as:4,tp:2},ffg:{sr:4,as:2,tp:3},ssk:{tp:4},hel:{at:2},atg:{at:3},fpv:{dr:4},cdm:{as:4},bmb:{cm:4}};
@@ -643,7 +645,7 @@ function buy(s,k){
     if(rnd()<.3){e.intl=Math.max(0,e.intl-3);txt+=' · 배후 발각, 국제 여론 -3'}
     state.pev.push({s,pol:txt});return{txt:`${txt} (${pr})`};
   }
-  const f=factoryFor(s,k),t=k==='oil'||k.startsWith('mu:')?1:BT(k);
+  const f=factoryFor(s,k),t=k==='oil'?1:k.startsWith('mu:')?MUT[k.slice(3)]:BT(k);
   const q={k,f:f?f.id:null,t,t0:t};if(PROD[k]==='P')q.at=pCity(s).i;
   state.q[s].push(q);
   return{txt:`${nameX(k)} 주문 (${pr}${pm(s)>1?` · 제재 할증 ×${pm(s)}`:''} · ${t}턴${f?` · ${U[f.k].n} ${f.id}`:''})`};
@@ -935,8 +937,14 @@ function* groundPulse(items){
   for(const[a,b]of eng){const key=[a.id,b.id].sort().join();if(seen.has(key))continue;seen.add(key);if(a.hp<=0||b.hp<=0||dist(a.i,b.i)>1)continue;yield meeting(a,b)}
   bump();updateSeen();
 }
+/* 킬체인: 원거리 정밀타격은 계획 때 좌표로 날아간다. 표적이 움직였고 실시간 감시(무인기·특수부대·인접 아군)가 없으면 빗나간다 */
+const DEEP=new Set(['msl','cm','rkt']);
+const kcP=(s,e,kind)=>DEEP.has(kind)&&!isFac(e)&&!isN(e)&&!rtISR(s,e.i)&&!(e.dI===e.i&&(e.dg||0)>0)?.5:1;
+const rtISR=(s,h)=>alive(s).some(x=>x.k==='uav'&&!x.ld&&dist(x.i,h)<=U.uav.vis||x.k==='sof'&&dist(x.i,h)<=3||isG(x)&&!isFac(x)&&MAN.has(x.k)&&dist(x.i,h)<=1);
 function* resolveGen(P){
   const ini=rnd()<.5?['B','R']:['R','B'];state.ini=ini[0];
+  const pos0=new Map(state.units.map(x=>[x.id,x.i]));
+  const moved0=x=>pos0.has(x.id)&&pos0.get(x.id)!==x.i;
   const L=s=>Object.entries(P[s]||{}).filter(([id])=>id!=='$buy').map(([id,o])=>({u:byId(id),o})).filter(x=>x.u&&x.u.s===s).sort((a,b)=>ORD.indexOf(a.u.k)-ORD.indexOf(b.u.k));
   const lists={B:L('B'),R:L('R')};
   const inter=f=>{const a=lists[ini[0]].filter(f),b=lists[ini[1]].filter(f),o=[];for(let k=0;k<Math.max(a.length,b.length);k++){if(a[k])o.push(a[k]);if(b[k])o.push(b[k])}return o};
@@ -952,7 +960,11 @@ function* resolveGen(P){
     if(u.cr||!hp0.has(u.id))continue;
     const now=u.hp,h0=hp0.get(u.id),dead=now<=0;if(dead&&(u.k==='lm'||u.k==='usv'))continue;u.hp=h0;bump();
     let e=byId(o.at.e)||state.units.find(x=>x.sig&&x.sig===o.at.e&&x.s!==u.s),note='';
-    if(!e||e.hp<=0||!sees(u.s,e)||!atkKind(u,e)){const alt=visE(u.s).filter(x=>atkKind(u,x)).sort((p,q)=>PRIO[q.k]-PRIO[p.k]);note=alt.length?'원래 표적 이탈·격파 → 표적 변경':'표적 상실';e=alt[0]||null}
+    const kk=e&&e.hp>0?atkKind(u,e):null;
+    if(e&&e.hp>0&&DEEP.has(kk)&&!isN(e)&&moved0(e)&&!rtISR(u.s,e.i)){
+      const mt=KMU[kk];if(mt){useM(u,mt);u.fi=1;if(!isA(u)){u.mv=1;u.rv=1}}
+      u.hp=now;bump();yield{s:u.s,u:u.id,k:u.k,note:`표적 ${tid(u.s,e)} 이동 · 실시간 감시 없음 → 이전 좌표 타격, ${mt?MU[mt].n+' 1발 낭비':'공격 실패'}`};continue}
+    if(!e||e.hp<=0||!sees(u.s,e)||!atkKind(u,e)){const alt=visE(u.s).filter(x=>{const k=atkKind(u,x);return k&&!(DEEP.has(k)&&!isN(x)&&moved0(x)&&!rtISR(u.s,x.i))}).sort((p,q)=>PRIO[q.k]-PRIO[p.k]);note=alt.length?'원래 표적 이탈·격파 → 표적 변경':'표적 상실';e=alt[0]||null}
     if(!e){u.hp=now;bump();yield{s:u.s,u:u.id,k:u.k,note};continue}
     const at={t:tid(u.s,e),...fight(u,e,atkKind(u,e))};
     const taken=h0-u.hp;u.hp=Math.max(0,now-taken);if(at.kind==='kami')u.hp=0;
@@ -1095,7 +1107,7 @@ function actSpg(u,sty,out,notes){
 }
 function actMsl(u,sty,out,notes){
   const s=u.s,adz=threats(s,false);let best=null;
-  for(const e of visP(s)){if(atkKind(u,e)!=='msl')continue;const x=resolve(u,e,'msl'),md=mdef(s,e),ir=md.ids.length,pass=md.pass;const val=(x.d*2+PRIO[e.k]*2+(x.d>=e.hp?10+PRIO[e.k]*2:0))*pass-civPen(u,e,'msl',sty);if(!best||val>best.val)best={e,val,x,ir}}
+  for(const e of visP(s)){if(atkKind(u,e)!=='msl')continue;const x=resolve(u,e,'msl'),md=mdef(s,e),ir=md.ids.length,pass=md.pass;const val=(x.d*2+PRIO[e.k]*2+(x.d>=e.hp?10+PRIO[e.k]*2:0))*pass*kcP(s,e,'msl')-civPen(u,e,'msl',sty);if(!best||val>best.val)best={e,val,x,ir}}
   if(best&&best.val>=ap(sty).mslThr){const e=RU(best.e);out.at={t:tid(s,e),...fight(u,e,'msl')};out.why=`${ptag(best.e)} 미사일 타격 (예상 ${best.x.d}${best.ir?', 요격 위험 감수':''})`;return}
   const moved=supMove(u,out,notes);
   out.why=mg(u,'bm')<=0?(state.eco[u.s].mu.bm<=0?'탄도미사일 재고 없음':'탄 소진, 보급 쪽으로'):!inSup(u)?'보급 끊김':u.rv&&moved?'발사 위치 노출, 진지 변환':moved?'발사 진지로 이동':'발사 대기';
@@ -1252,7 +1264,7 @@ function actAir(u,sty,out,notes){
       const pr=rk(h);let val;
       if(kind==='air'&&isF(e)){const sv=vision(s).has(e.i);const w=sv?duelWin(u,e):null;val=(w===u?22:w===e?-20:cntSt(u,'aam')>=2?6:-6)+PRIO[e.k]-pr.r*ap(sty).airRisk-dh*.05}
       else{const x=resolve(u,e,kind,h),kill=x.d>=e.hp;
-        val=u.k==='lm'?PRIO[e.k]*3+x.d*1.5+(kill?8+PRIO[e.k]*2:0)-pr.r*6:x.d*2-x.r*1.5+PRIO[e.k]*1.5+(kill?10+PRIO[e.k]*2:0)-pr.r*ap(sty).airRisk*(u.hp<=U[u.k].hp/2?1.5:1)-dh*.05;if(kind==='cm')val=val*mdef(s,e).pass-pr.r*4;val-=civPen(u,e,kind,sty)}
+        val=u.k==='lm'?PRIO[e.k]*3+x.d*1.5+(kill?8+PRIO[e.k]*2:0)-pr.r*6:x.d*2-x.r*1.5+PRIO[e.k]*1.5+(kill?10+PRIO[e.k]*2:0)-pr.r*ap(sty).airRisk*(u.hp<=U[u.k].hp/2?1.5:1)-dh*.05;if(kind==='cm')val=val*mdef(s,e).pass*kcP(s,e,'cm')-pr.r*4;val-=civPen(u,e,kind,sty)}
       if(!best||val>best.val)best={e,h,kind,val,pr};
     }
   }
@@ -1361,7 +1373,7 @@ function actTrn(u,sty,out,notes){
 }
 function bestShot(u,kind,h,sty){
   let b=null;
-  for(const e of visP(u.s)){if(atkKind(u,RU(e),h)!==kind)continue;const x=resolve(u,e,kind,h),kill=x.d>=e.hp;let v=x.d*2+PRIO[e.k]*1.5+(kill?10+PRIO[e.k]*2:0);if(['rkt','cm','ssm','msl'].includes(kind))v*=mdef(u.s,e).pass;v-=civPen(u,e,kind,sty);if(!b||v>b.v)b={e,v,x,h}}
+  for(const e of visP(u.s)){if(atkKind(u,RU(e),h)!==kind)continue;const x=resolve(u,e,kind,h),kill=x.d>=e.hp;let v=x.d*2+PRIO[e.k]*1.5+(kill?10+PRIO[e.k]*2:0);if(['rkt','cm','ssm','msl'].includes(kind))v*=mdef(u.s,e).pass*kcP(u.s,e,kind);v-=civPen(u,e,kind,sty);if(!b||v>b.v)b={e,v,x,h}}
   return b;
 }
 function actStrike(u,sty,out,notes,kind,thr){
