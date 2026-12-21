@@ -200,3 +200,5 @@ td:last-child,th:last-child{text-align:start;white-space:normal}
   .acts kbd{display:none}
   main{padding:8px 6px 24px;gap:10px}
 }
+.fort{fill:none;stroke:#4a3b22;stroke-width:2.4;stroke-linecap:round}
+.dig{stroke:#e7d9a8;stroke-width:1.8;stroke-linecap:round}

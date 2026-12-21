@@ -99,6 +99,7 @@ function drawTerrain(){
     const t=state.m[i],x=X(i),y=Y(i);
     h+=`<polygon class="hx${t==='w'||t==='b'||t==='s'?' wt':''}" data-i="${i}" points="${pts(i)}" fill="${FILL[t]}"/>`+deco(t,x,y,i);
     if(t!=='c')h+=`<text class="hl" x="${x}" y="${(y-S*.6).toFixed(1)}">${lab(i)}</text>`;
+    const fl=fortL(i);if(fl){let d='';const w=7,x0=x-w*fl;for(let k=0;k<fl*2;k++)d+=`M${(x0+k*w).toFixed(1)} ${(y+S*.62).toFixed(1)}q${w/2} -5 ${w} 0`;h+=`<path class="fort" d="${d}"><title>진지 ${fl}단계 · 방어 +${Math.round(FORT_B*fl*100)}%</title></path>`}
   }
   $('lt').innerHTML=h;drawnV=state.mapv;
 }
@@ -174,7 +175,8 @@ Object.assign(ICON,{
 });
 AIRS.bmb='<path class="bd" d="M14 0L4 -4L-10 -16L-14 -16L-8 -4L-13 -3L-14 0L-13 3L-8 4L-14 16L-10 16L4 4Z"/>';
 const FIC=k=>U[k].d==='f';
-function counter(u){
+function counter(u){const dg=digL(u);return counter0(u)+(dg?`<path class="dig" d="M-13 15.5h${(dg*9).toFixed(0)}M-13 18.5h${(dg*9).toFixed(0)}"/>`:'')}
+function counter0(u){
   if(FIC(u.k))return`<g transform="scale(.86)"><rect class="bd" x="-16" y="-12" width="32" height="24" rx="3" fill="${u.s==='B'?'#21477f':'#8a2a22'}" stroke="#000000b0" stroke-width="1.3"/><g transform="translate(0,-1) scale(.75)" fill="#fff" stroke="#fff">${ICON[u.k]}</g><rect x="-14" y="8" width="28" height="2.6" rx="1.3" fill="#00000080"/><rect class="hp" x="-14" y="8" width="28" height="2.6" rx="1.3" fill="#fff"/></g>`;
   return`<rect class="rvb" x="-20" y="-14" width="40" height="28" rx="6" fill="none" stroke="#fff" stroke-width="1.6" stroke-dasharray="3 2.5"/><rect class="bd" x="-17" y="-11" width="34" height="22" rx="4" fill="${colr(u.s)}" stroke="#000000a0" stroke-width="1.3"/><rect x="-15.5" y="-9.6" width="31" height="3.5" rx="1.7" fill="#ffffff30"/><text class="uid" x="-14.5" y="0.5">${u.id}</text><g transform="translate(9.5,-1.5) scale(.58)" fill="#fff" stroke="#fff">${ICON[u.k]||''}</g><rect x="-14" y="5" width="28" height="3" rx="1.5" fill="#00000070"/><rect class="hp" x="-14" y="5" width="28" height="3" rx="1.5" fill="#fff"/>${EMIT.has(u.k)?'<g class="emi" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"><path d="M17.5 -15a5 5 0 0 1 0 7M21 -18.5a10 10 0 0 1 0 14"/></g>':''}`;
 }
@@ -356,7 +358,8 @@ function chips(s,mini){
     c(e.oil<15?'bad':e.oil<35?'warn':'','유류',Math.round(e.oil),`+${e.oi||0} / -${e.ouL||0}${e.blk?' · 봉쇄':''}`)+
     c(pr<60?'bad':pr<90?'warn':'','전력',pr+'%',`${e.pw}/${e.pd}${e.cy>0?' · 사이버 교란':''}`)+
     c(e.sup<25?'bad':e.sup<45?'warn':'','지지도',Math.round(e.sup),e.sup<25?'반전 시위':e.sup<45?'정치적 압박':'')+
-    c(e.intl<20?'bad':e.intl<40?'warn':'','국제 여론',Math.round(e.intl),pm(s)>1?`수입가 ×${pm(s)}`:'');
+    c(e.mp<6?'bad':e.mp<15?'warn':'','병력',Math.floor(e.mp),`+${e.mpg||mpGen(s)} · ${MOB[e.mob||0].n}`)+
+    c(e.intl<20?'bad':e.intl<40?'warn':'','국제 여론',Math.round(e.intl),[pm(s)>1?`수입가 ×${pm(s)}`:'',e.aid?`원조 +${e.aid}`:''].filter(Boolean).join(' · '));
 }
 function renderHud(){
   const vs=viewSide();
@@ -381,6 +384,7 @@ function ucardHtml(u){
   if(['sam','shd','abm','ddg','ffg'].includes(u.k))st.push(`이번 턴 사격 ${u.sh}`);
   if(EMIT.has(u.k))st.push(u.em?(u.k==='jam'?'재밍 중':'방사 중'):'무방사');
   if(u.k==='eng')st.push(`지뢰 ${u.mn}`);if(u.k==='wing')st.push(`정비 부품 ${u.pt}/8`);if(u.k==='mnt')st.push(`적재 ${u.cg}/3`);if(u.k==='tnk')st.push(`급유 ${u.gs}`);
+  if(isG(u)&&!isFac(u)&&U[u.k].mv>0){const dg=digL(u),fl=fortL(u.i);if(dg||fl)st.push(`방어 ×${digF(u).toFixed(2)}${dg?` · 참호 ${dg}`:''}${fl?` · 진지 ${fl}`:''}`)}
   if(u.car)st.push(`탑재 ${u.car}`);if(u.k==='site')st.push(`${U[u.bt].n} ${u.bl}턴 남음`);
   if(isFac(u)){st.push(grid(u.s,u.i)?'송전 연결':'송전 끊김');if(PF.G&&LINES[u.k])st.push(`생산 라인 ${LINES[u.k]} · 대기 ${state.q[u.s].filter(q=>q.f===u.id).length}`);if(PWD[u.k])st.push(`전력 ${PWD[u.k]}`)}
   const warn=[];if(!isA(u)&&!isN(u)&&!isFac(u)&&!inCmd(u))warn.push('지휘 이탈');if(!isA(u)&&!isN(u)&&!isFac(u)&&!inSup(u))warn.push('보급 끊김');if(jammed(u))warn.push('재밍당함');if(u.rv&&!u.em)warn.push('위치 노출');if(OIL[u.k]&&!oilOk(u))warn.push('유류 부족');
@@ -389,7 +393,7 @@ function ucardHtml(u){
     if(EMIT.has(u.k))ab+=`<button data-c="em">${u.em?(u.k==='jam'?'재밍 끄기':'방사 끄기'):(u.k==='jam'?'재밍 켜기':'방사 켜기')}</button>`;
     if(isA(u)&&!u.ld&&abase(u.s)>=0&&mvOf(u)-u.mp>0)ab+=`<button data-c="rtb">기지 귀환</button>`;
     if(isF(u)&&u.ld&&(u.mt||!u.mv))ab+=Object.keys(loOf(u)).map(k=>`<button data-l="${k}" title="${loTxt(loOf(u)[k])}"${u.nl&&u.nl.join()===loOf(u)[k].join()?' class="on"':''}>${LON[k]}</button>`).join('');
-    if(engCan(u))ab+=Object.keys(ENGA).filter(ty=>engOpts(u,ty).length).map(ty=>`<button data-a="${ty}"${hum.mode===ty?' class="on"':''}>${ENGA[ty]}${BUILD[ty]?` ${BUILD[ty].c}`:''}</button>`).join('');
+    if(engCan(u))ab+=Object.keys(ENGA).filter(ty=>engOpts(u,ty).length).map(ty=>`<button data-a="${ty}"${hum.mode===ty?' class="on"':''}>${ENGA[ty]}${BUILD[ty]?` ${BUILD[ty].c}`:ty==='fort'?` ${FORT_C}`:''}</button>`).join('');
   }
   const hint=hum&&u.s===hum.s?(hum.mode?`노란 칸을 눌러 ${ENGA[hum.mode]}`:isFac(u)?'고정 시설: 옮길 수 없다. 공병이 복구한다.':'흰 칸 = 이동, 점선 원 = 공격 가능. 같은 칸을 다시 누르면 다른 부대.'):'';
   return`<h4><i class="sd ${u.s}"></i>${u.id} ${U[u.k].n}<small>${lab(u.i)} ${T[state.m[u.i]].n} · 공 ${U[u.k].atk} 방 ${U[u.k].def}</small></h4><div class="hpb"><i style="width:${u.hp/U[u.k].hp*100}%;background:${u.hp/U[u.k].hp<.35?'var(--bad)':u.hp/U[u.k].hp<.7?'#e9b04f':'var(--ok)'}"></i></div><div class="st"><span>HP ${u.hp}/${U[u.k].hp}</span>${st.map(x=>`<span>${x}</span>`).join('')}${warn.map(w).join('')}</div>${ab?`<div class="ab">${ab}</div>`:''}${hint?`<p>${hint}</p>`:''}`;
@@ -436,6 +440,8 @@ function renderEco(){
     <div class="row"><span>전력</span><b>${e.pw} / ${e.pd} (${Math.round(e.pr*100)}%)</b></div>${bar(e.pr*100,e.pr<.6?'#ff6b5a':e.pr<.9?'#e9b04f':'#ffd75e')}
     <div class="row"><span>국내 지지도</span><b>${Math.round(e.sup)}</b></div>${bar(e.sup,e.sup<25?'#ff6b5a':e.sup<45?'#e9b04f':'#7fc47f')}
     <div class="row"><span>국제 여론</span><b>${Math.round(e.intl)}</b></div>${bar(e.intl,e.intl<40?'#ff6b5a':'#8db6ff')}
+    <div class="row"><span>병력</span><b>${Math.floor(e.mp)} (+${e.mpg||mpGen(s)}/턴 · ${MOB[e.mob||0].n})</b></div>
+    <div class="row"><span>해외 원조</span><b>${e.intl>=AID.money?`자금 +${e.aid||0}/턴${e.intl>=AID.mu?' · 탄약 3턴마다':''}${e.intl>=AID.eq?' · 장비 5턴마다':''}`:'없음 (여론 55 미만)'}</b></div>
     <div class="row"><span>민간 피해 유발</span><b>${e.civ}</b></div>
     ${bd.map(x=>`<span class="bdg">${x}</span>`).join('')}
     <h6>기반시설</h6><ul class="fl">${fs.map(f=>`<li class="${f.hp<=0?'dn':''}">${U[f.k].n} <span>${f.hp<=0?'파괴':`${f.hp}/${U[f.k].hp}${grid(s,f.i)||f.k==='sub'?'':' · 송전 끊김'}`}</span></li>`).join('')}</ul>
@@ -467,8 +473,8 @@ function renderAll(){
 }
 
 /* ---------- production modal ---------- */
-const PTABS=[['G','지상'],['A','항공'],['S','해상'],['M','탄약'],['X','기타']];
-const PDESC={oil:`원유 ${OILIMP.n} 도입, 1턴. 항구 필요, 봉쇄·전면 제재 시 불가`,cyb:'적 전력망 교란 시도(성공 55%: 2턴간 발전 -40%). 30%는 발각돼 국제 여론 -3'};
+const PTABS=[['G','지상'],['A','항공'],['S','해상'],['M','탄약'],['X','동원·기타']];
+const PDESC={'mob:0':'병력 생성 ×1. 지지도·수입 영향 없음','mob:1':'병력 생성 ×2.2 · 매 턴 지지도 -0.4 · 수입 -5% · 발표 시 지지도 -2','mob:2':'병력 생성 ×4 · 매 턴 지지도 -1.2 · 수입 -15% · 발표 시 지지도 -4',oil:`원유 ${OILIMP.n} 도입, 1턴. 항구 필요, 봉쇄·전면 제재 시 불가`,cyb:'적 전력망 교란 시도(성공 55%: 2턴간 발전 -40%). 30%는 발각돼 국제 여론 -3'};
 function openProd(){if(!hum)return;$('prod').hidden=false;renderProd()}
 function closeProd(){$('prod').hidden=true}
 function renderProd(){
@@ -476,12 +482,12 @@ function renderProd(){
   $('prodMoney').textContent=`자금 ${e.m}${pm(s)>1?` · 수입 물가 ×${pm(s)}`:''}`;
   $('prodTabs').innerHTML=PTABS.map(([k,n])=>`<button data-pt="${k}"${prodTab===k?' class="on"':''}>${n}</button>`).join('');
   let ks=[];
-  if(prodTab==='G')ks=BUYG;else if(prodTab==='A')ks=BUYA;else if(prodTab==='S')ks=BUYN;else if(prodTab==='M')ks=[...Object.keys(MU).map(t=>'mu:'+t)];else ks=['oil','cyb'];
+  if(prodTab==='G')ks=BUYG;else if(prodTab==='A')ks=BUYA;else if(prodTab==='S')ks=BUYN;else if(prodTab==='M')ks=[...Object.keys(MU).map(t=>'mu:'+t)];else ks=['mob:0','mob:1','mob:2','oil','cyb'];
   const need=muNeed(s);
   $('prodList').innerHTML=ks.map(k=>{const er=canBuy(s,k),pr=priceX(s,k),f=factoryFor(s,k),mu=k.startsWith('mu:')?k.slice(3):null;
-    const where=k==='oil'||k==='cyb'?'':PROD[k]==='P'||!mu&&!PROD[k]?'도시 징집':f?`${U[f.k].n} ${f.id} · 대기 ${state.q[s].filter(q=>q.f===f.id).length}`:'공장 없음';
-    const sub=mu?`재고 ${e.mu[mu]} · 필요 ${Math.round(need[mu])}`:k==='oil'?`재고 ${Math.round(e.oil)}`:k==='cyb'?'':`${U[k].d==='a'?'항공':U[k].d==='n'?'해상':'지상'} · 공${U[k].atk} 방${U[k].def} 이동${U[k].mv}${MAG[k]?' · '+Object.entries(MAG[k]).map(([t,n])=>MU[t].n+n).join(' '):''}`;
-    return`<button class="pi" data-b="${k}"${er?` disabled title="${esc(er)}"`:''}><b>${esc(nameX(k))}</b><span><span class="pr">${pr}</span> · ${k==='cyb'?'즉시':(mu||k==='oil'?1:BT(k))+'턴'}${where?' · '+esc(where):''}</span><span class="ct2">${esc(sub)}</span>${PDESC[k]?`<span>${PDESC[k]}</span>`:''}${er?`<em>${esc(er)}</em>`:''}</button>`}).join('');
+    const where=k==='oil'||k==='cyb'||k.startsWith('mob:')?'':PROD[k]==='P'||!mu&&!PROD[k]?'도시 징집':f?`${U[f.k].n} ${f.id} · 대기 ${state.q[s].filter(q=>q.f===f.id).length}`:'공장 없음';
+    const sub=mu?`재고 ${e.mu[mu]} · 필요 ${Math.round(need[mu])}`:k==='oil'?`재고 ${Math.round(e.oil)}`:k==='cyb'?'':k.startsWith('mob:')?(+k.slice(4)===(e.mob||0)?'현재 단계':`병력 ${Math.floor(e.mp)} 보유`):`${MPC[k]?`병력 ${MPC[k]} · `:''}${U[k].d==='a'?'항공':U[k].d==='n'?'해상':'지상'} · 공${U[k].atk} 방${U[k].def} 이동${U[k].mv}${MAG[k]?' · '+Object.entries(MAG[k]).map(([t,n])=>MU[t].n+n).join(' '):''}`;
+    return`<button class="pi" data-b="${k}"${er?` disabled title="${esc(er)}"`:''}><b>${esc(nameX(k))}</b><span><span class="pr">${pr}</span> · ${k==='cyb'||k.startsWith('mob:')?'즉시':(mu||k==='oil'?1:BT(k))+'턴'}${where?' · '+esc(where):''}</span><span class="ct2">${esc(sub)}</span>${PDESC[k]?`<span>${PDESC[k]}</span>`:''}${er?`<em>${esc(er)}</em>`:''}</button>`}).join('');
   $('prodNote').textContent='장비는 해당 공장에서만 만든다. 공장이 송전망(변전소 6칸)에 연결돼야 하고, 전력이 모자라면 생산이 느려진다. 탄약은 처음 재고만 있고 쓰면 사야 한다. 이번 턴에 주문하면 판단 단계에서 함께 처리된다.';
 }
 
@@ -495,6 +501,7 @@ function renderRules(){
 <li>이동은 양쪽이 한 칸씩 동시에 움직인다. 적 부대가 있는 칸이나 적이 같은 순간 들어오려는 칸에 닿으면 둘 다 멈추고 조우전을 치른다(양측 동시 피해 70%). 선공·후공 이점이 없다.</li>
 <li>사격도 동시다. 각 부대는 사격 단계 시작 때의 전력으로 쏘고, 같은 단계에서 격파돼도 계획한 사격은 한다. 표적이 움직였거나 격파됐으면 다른 표적을 찾는다.</li>
 <li>승리: 적 수도 점령, 적 기동 부대 전멸, 적 지지도 0(정부 붕괴). ${MAXT}턴 안에 못 끝내면 장기전 휴전으로 무승부. 승점(도시 1, 수도 2, 매 턴)은 우세 지표로만 표시.</li>
+<li>진지: 같은 칸에 머문 지상 부대는 매 턴 참호를 판다(최대 2단계, 단계마다 방어 +12%). 공병은 진지를 쌓는다(최대 3단계, 단계마다 방어 +18%, 4 지출). 진지는 그 칸을 차지한 쪽이 쓴다.</li>
 <li>지휘: 위성·데이터링크 네트워크라 거리 제한이 없다. 적 재머 반경 안 부대와, 지휘소가 하나도 없거나 지휘소 피격 직후(예비 지휘소가 인계하는 1턴)엔 수도 ${HQ_R}칸 밖 지상군이 지휘 이탈: 이동한 턴엔 공격·작업 불가. 지휘소 피격 시 지지도 −3.</li>
 <li>영토 표시는 보기용이다. 아군 지상 부대·도시에 더 가까운 칸을 그쪽 영토로 칠한다. 이동 제한은 없다.</li></ul>
 <h3>경제·자원</h3><ul>
@@ -507,6 +514,8 @@ function renderRules(){
 <li>시설은 항상 적에게 보인다. 미사일·로켓·폭격·특수부대로 칠 수 있고, 적 기동 부대가 들어오면 장악된다.</li></ul>
 <h3>정치</h3><ul>
 <li>국내 지지도: 유인 부대 손실, 도시 상실, 민간 피해, 적자, 정전, 장기전(10턴 이후)으로 떨어진다. 45 미만이면 정치적 압박으로 방어 AI가 공세로 바뀐다. 40 미만 수입 -15%, 25 미만 수입 -30%·생산 -25%. 0이면 정부 붕괴.</li>
+<li>병력: 보병·대전차팀·전차 등 부대를 만들 때 병력을 쓴다. 자기 도시 인구에서 매 턴 생긴다(점령 도시는 30%). 동원 단계: 평시 ×1, 부분 동원 ×2.2(지지도 -0.4/턴, 수입 -5%), 총동원 ×4(지지도 -1.2/턴, 수입 -15%).</li>
+<li>해외 원조: 국제 여론 55 이상이면 매 턴 자금, 65 이상이면 3턴마다 부족한 탄약, 80 이상이면 5턴마다 장비가 온다. 시간이 갈수록 줄어든다(원조 피로).</li>
 <li>국제 여론: 민간 피해, 적 도시 점령 유지, 민간 기반시설(발전소·변전소·정유소) 타격, 사이버 작전 발각으로 떨어진다. 원자력발전소 타격은 크게 떨어지고, 파괴하면 방사능 누출로 -25. 60 미만부터 수입 물가가 오른다(40 → ×1.4, 20 → ×1.8). 40 미만 제재(첨단 장비·요격·순항미사일 구매 금지), 20 미만 전면 제재(원유 금수).</li>
 <li>민간인: 도시·마을 칸의 표적을 치면 민간 피해가 난다. 도시 기능이 떨어지고 공격한 쪽 국제 여론, 피해 쪽 지지도가 떨어진다.</li></ul>
 <h3>부대·시설</h3><div class="scroll"><table><thead><tr><th>이름</th><th>공</th><th>방</th><th>이동</th><th>HP</th><th>가격</th><th>생산</th><th>탄약</th><th>유류</th><th>특징</th></tr></thead><tbody>${rows}</tbody></table></div>`;

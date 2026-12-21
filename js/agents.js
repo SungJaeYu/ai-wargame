@@ -47,9 +47,10 @@ function obsOf(s){
   const e=state.eco[s];
   return{
     turn:state.turn,maxTurn:MAXT,side:s,over:state.over,
-    eco:{money:e.m,income:e.inc,upkeep:e.upk,oil:e.oil,power:e.pw,powerDemand:e.pd,powerRatio:+e.pr.toFixed(2),support:+e.sup.toFixed(1),intl:+e.intl.toFixed(1),priceMult:pm(s),sanctioned:sanc(s),blockade:!!e.blk,munitions:{...e.mu}},
+    eco:{money:e.m,income:e.inc,upkeep:e.upk,oil:e.oil,power:e.pw,powerDemand:e.pd,powerRatio:+e.pr.toFixed(2),support:+e.sup.toFixed(1),intl:+e.intl.toFixed(1),priceMult:pm(s),sanctioned:sanc(s),blockade:!!e.blk,munitions:{...e.mu},manpower:e.mp,manpowerGain:e.mpg,mobilization:e.mob||0,aid:e.aid||0},
     vp:{...state.vp},
-    own:alive(s).map(u=>({id:u.id,k:u.k,hex:u.i,hp:u.hp,maxHp:U[u.k].hp,landed:!!u.ld,maint:u.mt||0,fuel:u.fu,emit:!!u.em,mag:{...(u.mz||{})},stores:u.st?[...u.st]:null,moved:!!u.mv})),
+    fort:{...(state.fort||{})},
+    own:alive(s).map(u=>({id:u.id,k:u.k,hex:u.i,hp:u.hp,dig:u.i===u.dI?(u.dg||0):0,maxHp:U[u.k].hp,landed:!!u.ld,maint:u.mt||0,fuel:u.fu,emit:!!u.em,mag:{...(u.mz||{})},stores:u.st?[...u.st]:null,moved:!!u.mv})),
     enemy:visE(s).map(x=>({tag:tid(s,x),k:pk(s,x),hex:x.i,hp:idd(s,x)?x.hp:null,air:air(x),identified:idd(s,x)})),
     cities:state.cities.map(c=>({hex:c.i,name:c.n,owner:c.o,kind:c.kind,hq:c.hq,dmg:+c.dmg.toFixed(2)})),
     queue:state.q[s].map(q=>({k:q.k,left:q.t}))
@@ -68,7 +69,7 @@ function legalOf(s){
     if(isF(u)&&u.ld)o.loadouts=Object.keys(loOf(u));
     units.push(o);
   }
-  const buy=[...BUYG,...BUYA,...BUYN,...Object.keys(MU).map(t=>'mu:'+t),'oil','cyb'].filter(k=>!canBuy(s,k));
+  const buy=[...BUYG,...BUYA,...BUYN,...Object.keys(MU).map(t=>'mu:'+t),'oil','cyb','mob:0','mob:1','mob:2'].filter(k=>!canBuy(s,k));
   return{units,buy};
 }
 function sanitize(rec,s){
