@@ -125,6 +125,10 @@ for(let i=0;i<N;i++){const c=i%W,r=i/W|0,o=[];for(const[a,b]of(c&1?DO:DE)){const
 const DT=new Uint8Array(N*N);
 {const cc=[],cz=[];for(let i=0;i<N;i++){const c=i%W;cc.push(c);cz.push((i/W|0)-(c-(c&1))/2)}for(let a=0;a<N;a++)for(let b=0;b<N;b++){const dx=cc[a]-cc[b],dz=cz[a]-cz[b];DT[a*N+b]=Math.max(Math.abs(dx),Math.abs(dz),Math.abs(dx+dz))}}
 const dist=(a,b)=>DT[a*N+b];
+/* 칸별 거리순 목록: within(i,r)로 반경 안 칸만 순회 */
+const BYD=[],BYC=[];
+for(let i=0;i<N;i++){const o=[...Array(N).keys()].sort((a,b)=>DT[i*N+a]-DT[i*N+b]);BYD.push(Int16Array.from(o));const c=new Int16Array(32);for(let r=0;r<32;r++){let k=0;while(k<N&&DT[i*N+o[k]]<=r)k++;c[r]=k}BYC.push(c)}
+const within=(i,r)=>BYD[i].subarray(0,BYC[i][Math.max(0,Math.min(31,r))]);
 const X=i=>S+(i%W)*1.5*S,Y=i=>R3/2*S*(1+((i%W)&1))+(i/W|0)*R3*S;
 const pts=(i,r=S)=>{const x=X(i),y=Y(i);let p='';for(let k=0;k<6;k++){const a=Math.PI/3*k;p+=(x+r*Math.cos(a)).toFixed(1)+','+(y+r*Math.sin(a)).toFixed(1)+' '}return p};
 const mkRng=a=>()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
@@ -223,9 +227,10 @@ const crossings=()=>{const o=[];for(let r=0;r<H;r++){const j=r*W+MID;if(state.m[
 const isJ=j=>j.hp>0&&j.em&&(j.k==='jam'||j.k==='eww'&&!j.ld);
 const jamSet=memo(s=>{const js=state.units.filter(j=>isJ(j)&&j.s!==s),o=new Set();if(js.length)for(const u of alive(s))if(!u.ld&&js.some(j=>dist(j.i,u.i)<=JAM_R))o.add(u.id);return o});
 const jammed=u=>!u.ld&&jamSet(u.s).has(u.id);
-const jamAt=(s,h)=>state.units.some(j=>isJ(j)&&j.s!==s&&dist(j.i,h)<=JAM_R);
+const jamCov=memo(s=>{const v=new Set();for(const j of state.units)if(isJ(j)&&j.s!==s)for(const h of within(j.i,JAM_R))v.add(h);return v});
+const jamAt=(s,h)=>jamCov(s).has(h);
 const ev=u=>jammed(u)?1:U[u.k].vis+(!isA(u)&&state.m[u.i]==='h'?1:0);
-const vision=memo(s=>{const v=new Set();for(const u of alive(s)){if(u.ld)continue;const r=ev(u);for(let j=0;j<N;j++)if(dist(u.i,j)<=r)v.add(j)}for(const c of state.cities)if(c.o===s){v.add(c.i);NB[c.i].forEach(j=>v.add(j))}return v});
+const vision=memo(s=>{const v=new Set();for(const u of alive(s)){if(u.ld)continue;for(const j of within(u.i,ev(u)))v.add(j)}for(const c of state.cities)if(c.o===s){v.add(c.i);NB[c.i].forEach(j=>v.add(j))}return v});
 function radR(u,lw){
   if(!u.em||u.ld||u.hp<=0)return 0;const jm=jammed(u);
   if(u.k==='rdr')return lw?(jm?1:2):(jm?3:RDR_RAD);
@@ -272,7 +277,7 @@ const visP=memo(s=>visE(s).map(e=>pv(s,e)));
 function updateSeen(){
   let ch=0;
   for(const c of state.units)if(c.cr&&c.hp>0){const v=byId(c.cr);if(!v||v.hp<=0){c.hp=0;c.cr=null;if(v)v.car=null;for(const x of['B','R'])state.ev[x].push(`턴${state.turn} ${U[v.k].n} ${v.id} 손실, 탑재한 ${c.id}(${U[c.k].n})도 손실`);ch=1}}
-  for(const s of['B','R']){
+  for(const s of(state.__ps?[state.__ps]:['B','R'])){
     const sn=state.seen[s],v=vision(s),idf=state.idf[s];
     for(const e of alive(foe(s))){
       if(sees(s,e)){
@@ -862,7 +867,7 @@ let AP=null;
 const ap=(sty)=>AP||PDEF[sty==='A'?'A':'D'];
 function planAI(s,sty,over){
   const sty0=sty;
-  const real=state;state=sandbox();bump();REC={};
+  const real=state;state=sandbox();state.__ps=s;bump();REC={};
   const P0=Object.assign({},PDEF[sty==='A'?'A':'D'],over||{});
   const pres=state.eco[s].sup<P0.pres&&sty==='D';if(pres)sty='A';
   AP=pres?Object.assign({},PDEF.A,over||{}):P0;
@@ -1036,7 +1041,7 @@ function decideG(u,sty){
   const P=ap(sty),s=u.s,A=sty==='A',R=reach(u),fg=visP(s).filter(e=>!air(e)),gh=ghosts(s).filter(g=>!g.a);
   const tg=state.cities.filter(c=>c.o!==s),hq=state.cities.find(c=>c.hq===s);
   const hqT=fg.some(e=>MAN.has(e.k)&&dist(e.i,hq.i)<=4)||gh.some(g=>MAN.has(g.k)&&dist(g.i,hq.i)<=3);
-  let best=null;
+  let best=null;const fgN=fg.filter(e=>dist(e.i,u.i)<=U[u.k].mv+2);
   for(const h of[u.i,...R.D]){
     const t=state.m[h],c=cityAt(h),inC=h===u.i||cmdAt(s,h);let sc=0,why='';
     if(c&&c.o!==s){sc+=c.hq?60:P.city;why=`${c.n} 점령`}
@@ -1049,7 +1054,7 @@ function decideG(u,sty){
     if(!cmdAt(s,h))sc-=P.cmdP;
     if(!supAt(s,h))sc-=P.supP;
     let at=null;
-    if(inC)for(const e of fg){if(atkKind(u,e,h)!=='melee')continue;const x=resolve(u,e,'melee',h);const val=x.d*2-x.r*1.6+PRIO[e.k]+(x.d>=e.hp?12+PRIO[e.k]*2:0);if(!at||val>at.val)at={e,val}}
+    if(inC)for(const e of fgN){if(dist(e.i,h)>1||atkKind(u,e,h)!=='melee')continue;const x=resolve(u,e,'melee',h);const val=x.d*2-x.r*1.6+PRIO[e.k]+(x.d>=e.hp?12+PRIO[e.k]*2:0);if(!at||val>at.val)at={e,val}}
     if(at&&at.val>0)sc+=at.val*P.atkM;else at=null;
     if(h===u.i)sc+=.5;
     if(!best||sc>best.sc)best={h,sc,at,why,thr};
@@ -1212,7 +1217,7 @@ function actAir(u,sty,out,notes){
   const mv0=mvOf(u),fuel=u.fu;
   const fly=(h,key='mv')=>{if(h===u.i||u.hp<=0)return;const m=moveA(u,h);if(m.blk){notes.push(m.note);return}out[key]=`${lab(m.from)}→${lab(m.to)}`;(out.shots??=[]).push(...m.shots);if(m.note)notes.push(m.note)};
   const okFuel=(h,rem)=>bs>=0&&Math.max(0,dist(h,bs)-rem)<=mvOf(u)*fuel;
-  const pick=(f,rem)=>{let bh=u.i,bv=-1e9;const rk=riskMap(u.i,rem,ts);for(let h=0;h<N;h++){const dh=dist(u.i,h);if(dh>rem||friendAir(u,h))continue;const v=f(h,dh,rk(h));if(v>bv){bv=v;bh=h}}return bh};
+  const pick=(f,rem)=>{let bh=u.i,bv=-1e9;const rk=riskMap(u.i,rem,ts);for(const h of within(u.i,rem)){const dh=dist(u.i,h);if(friendAir(u,h))continue;const v=f(h,dh,rk(h));if(v>bv){bv=v;bh=h}}return bh};
   const lead=alive(s).filter(x=>MAN.has(x.k)).sort((a,b)=>dist(a.i,ehq)-dist(b.i,ehq))[0];
   if(u.ld){
     if(bs<0){out.why='비행단 상실, 이륙 불가';return}
@@ -1223,7 +1228,7 @@ function actAir(u,sty,out,notes){
     if(u.ld&&u.hp<=2){out.why='비행장 대기(손상)';return}
     if(!u.ld&&(u.hp<=1||u.fu<=1)){fly(bs);out.why=u.hp<=1?'손상, 귀환':'연료 관리, 귀환';return}
     const v=vision(s);
-    const h=pick((h,dh,pr)=>{if(!okFuel(h,0))return-1e9;let un=0;for(let j=0;j<N;j++)if(!v.has(j)&&dist(h,j)<=4)un++;return un-pr.r*14},mv0-u.mp);
+    const h=pick((h,dh,pr)=>{if(!okFuel(h,0))return-1e9;let un=0;for(const j of within(h,4))if(!v.has(j))un++;return un-pr.r*14},mv0-u.mp);
     if(h!==u.i){fly(h);out.why='미확인 지역 정찰'}else out.why='대기';
     return;
   }
@@ -1258,8 +1263,8 @@ function actAir(u,sty,out,notes){
     let kind,rg;
     if(isF(u)){const k=ftrKind(u,e);if(!k)continue;[kind,rg]=k}
     else{if(air(e))continue;if(u.k==='hel'&&mg(u,'at')<=0)continue;if(u.k==='bmb'&&(mg(u,'cm')<=0||e.k==='ssk'))continue;kind=u.k==='lm'?'kami':u.k==='bmb'?'cm':'strike';rg=u.k==='hel'?2:u.k==='bmb'?5:1}
-    for(let h=0;h<N;h++){
-      const dh=dist(u.i,h);if(dh>rem0||dist(h,e.i)>rg||friendAir(u,h))continue;
+    for(const h of within(e.i,rg)){
+      const dh=dist(u.i,h);if(dh>rem0||friendAir(u,h))continue;
       if(u.k!=='lm'&&!okFuel(h,rem0-dh))continue;
       const pr=rk(h);let val;
       if(kind==='air'&&isF(e)){const sv=vision(s).has(e.i);const w=sv?duelWin(u,e):null;val=(w===u?22:w===e?-20:cntSt(u,'aam')>=2?6:-6)+PRIO[e.k]-pr.r*ap(sty).airRisk-dh*.05}
@@ -1353,13 +1358,15 @@ function actTrn(u,sty,out,notes){
     if(!u.car){out.why='탑재할 공수·특수부대 없음, 대기';return}
     if(u.mt||bs<0){out.why=bs<0?'비행단 상실':'정비 중';return}
   }else if(!u.car||u.fu<=1){fly(bs);out.why=u.car?'연료 부족, 귀환':'강하 완료, 귀환';return}
-  const mv=mvOf(u)-u.mp,ts=threats(s,false),rk=riskMap(u.i,mv,ts);let best=null;
-  for(let p=0;p<N;p++){
-    const dp=dist(u.i,p);if(dp>mv||friendAir(u,p))continue;
+  const mv=mvOf(u)-u.mp;
+  if(!alive(s).some(f=>isF(f)&&air(f)&&hasSt(f,'aam'))){if(!u.ld){fly(bs);out.why='엄호 전투기 없음, 귀환'}else out.why='공중 장악 대기(아군 전투기 엄호·적 방공 제거 필요)';return}
+  const ts=threats(s,false),rk=riskMap(u.i,mv,ts),asc=new Map(),asOk=h=>{let v=asc.get(h);if(v===undefined){v=airSup(s,h).ok;asc.set(h,v)}return v};let best=null;
+  for(const p of within(u.i,mv)){
+    const dp=dist(u.i,p);if(friendAir(u,p))continue;
     if(bs<0||Math.max(0,dist(p,bs)-(mv-dp))>mvOf(u)*(u.fu-(u.ld?0:0)))continue;
     const pr=rk(p);
     for(const h of dropHexes(u,p)){
-      if(!airSup(s,h).ok)continue;
+      if(!asOk(h))continue;
       const c=cityAt(h);let v=(c&&c.o===o?20+(c.port?3:0):c&&!c.o?12:0)-dist(h,base(o))*.4-visP(s).filter(e=>MAN.has(e.k)&&dist(e.i,h)<=1).length*6+alive(s).filter(x=>MAN.has(x.k)&&dist(x.i,h)<=3).length*1.5-pr.r*10;
       if(!best||v>best.v)best={p,h,v,pr};
     }

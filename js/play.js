@@ -18,7 +18,7 @@ async function runTurn(id){
   for(const s of['B','R'])if(ctl[s]!=='human'){const p=AGENTS[ctl[s]].plan(s);P[s]=p.rec;e.sides[s]={c:ctl[s],assess:p.assess,plan:p.plan,items:p.items}}
   for(const s of['B','R'])if(ctl[s]==='human'){
     const real=state,side={c:'human',items:[]};e.sides[s]=side;
-    state=sandbox();bump();updateSeen();REC={};
+    state=sandbox();state.__ps=s;bump();updateSeen();REC={};
     await new Promise(res=>{hum={s,e:side,res,sel:null,mode:null};renderAll()});
     const rec=REC;REC=null;
     if(id!==runId)return;

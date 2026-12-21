@@ -1,6 +1,6 @@
 /* Agents + Gym-style environment API. Shared by play page, benchmark page (Web Worker) and Node (tools/). */
 function planWith(s,fn){
-  const real=state;state=sandbox();bump();REC={};
+  const real=state;state=sandbox();state.__ps=s;bump();REC={};
   let items=[];try{items=fn(s)||[]}finally{var rec=REC;REC=null;state=real;bump()}
   return{rec,items};
 }
