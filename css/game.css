@@ -202,3 +202,10 @@ td:last-child,th:last-child{text-align:start;white-space:normal}
 }
 .fort{fill:none;stroke:#4a3b22;stroke-width:2.4;stroke-linecap:round}
 .dig{stroke:#e7d9a8;stroke-width:1.8;stroke-linecap:round}
+
+.trail{fill:none;stroke-width:2;stroke-dasharray:4 3;stroke-linecap:round;animation:trl 1.4s ease-out forwards}
+line.trail.B,circle.trail.B{stroke:#9cc2ff}line.trail.R,circle.trail.R{stroke:#ffb0a6}
+circle.trail{stroke-dasharray:none;fill:none}
+@keyframes trl{0%{opacity:.95}70%{opacity:.6}100%{opacity:0}}
+body.replaying #map{outline:2px dashed var(--amb);outline-offset:-2px}
+body.replaying #endt,body.replaying #prodBtn{opacity:.4;pointer-events:none}

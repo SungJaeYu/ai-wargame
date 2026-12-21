@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id);
 const colr=s=>s==='B'?'var(--blue)':'var(--red)';
 const SPD={slow:1000,mid:520,fast:160,max:0};
 const AN=k=>k==='human'?'사람':AGENTS[k]?AGENTS[k].n:k;
-let ctl={B:'human',R:'ruleA'},mode='menu',view='all',speed='mid',running=false,busy=false,runId=0,hum=null,act=0,hist=[],drawnV=-1,insp=null,lyTerr=true,lyRng=true,lyLbl=true,prodTab='G',clrArm=0;
+let ctl={B:'human',R:'ruleA'},mode='menu',view='all',speed='mid',running=false,busy=false,runId=0,hum=null,act=0,hist=[],drawnV=-1,insp=null,lyTerr=true,lyRng=true,lyLbl=true,prodTab='G',clrArm=0,lastRep=null,replaying=false;
 try{const p=JSON.parse(localStorage.getItem('wg5-pref')||'{}');if(SPD[p.speed]!==undefined)speed=p.speed;if(p.view)view=p.view;if(p.ly){[lyTerr,lyRng,lyLbl]=p.ly}hist=JSON.parse(localStorage.getItem('wg5-hist')||'[]');if(!Array.isArray(hist))hist=[]}catch(e){}
 const savePref=()=>{try{localStorage.setItem('wg5-pref',JSON.stringify({speed,view,ly:[lyTerr,lyRng,lyLbl]}))}catch(e){}};
 const saveHist=()=>{try{localStorage.setItem('wg5-hist',JSON.stringify(hist.slice(-300)))}catch(e){}};
@@ -25,6 +25,7 @@ async function runTurn(id){
     state=real;bump();updateSeen();P[s]=rec;
   }
   state.pev=[];renderAll();
+  {const{log,...rest}=state;lastRep={t:state.turn,snap:JSON.stringify(rest),P:JSON.stringify(P)}}
   for(const r of resolveGen(P)){if(id!==runId)return;e.res.push(r);for(const x of state.pev)e.res.push(x);state.pev=[];renderAll();await fx(r)}
   if(id!==runId)return;
   endTurn();for(const x of state.pev)e.res.push(x);state.pev=[];
@@ -44,13 +45,28 @@ async function stepOnce(){
   try{await runTurn(id)}catch(err){console.error(err);if(state.log[0])state.log[0].err=`오류: ${err?.message||err}`}
   finally{if(id===runId){busy=false;renderAll()}}
 }
+async function replay(){
+  if(!lastRep||replaying||(busy&&!hum))return;
+  const own=!busy,id=runId,real=state,rec=REC,sp=speed;
+  replaying=true;if(own)busy=true;REC=null;
+  document.body.classList.add('replaying');
+  if(SPD[speed]<400)speed='mid';
+  state=JSON.parse(lastRep.snap);state.log=real.log;state.ev={B:[],R:[]};state.pev=[];bump();updateSeen();
+  toast(`턴 ${lastRep.t} 다시 보기`);renderAll();await wait(450);
+  try{for(const r of resolveGen(JSON.parse(lastRep.P))){if(id!==runId)break;state.pev=[];renderAll();await fx(r)}}
+  catch(err){console.error(err)}
+  finally{
+    speed=sp;REC=rec;replaying=false;document.body.classList.remove('replaying');
+    if(id===runId){state=real;bump();updateSeen();if(own)busy=false;renderAll()}
+  }
+}
 function finish(){
   if(state.rec)return;state.rec=1;running=false;
   hist.push({b:ctl.B,r:ctl.R,w:state.over.w,how:state.over.how,vp:[state.vp.B,state.vp.R],t:state.turn,seed:state.seed});
   saveHist();renderHist();
 }
 function reset(seed){
-  runId++;running=false;busy=false;insp=null;
+  runId++;running=false;busy=false;insp=null;lastRep=null;
   if(hum){const h=hum;hum=null;h.res()}
   state=newGame(seed);updateSeen();initEco();
   $('lu').innerHTML='';$('lf').innerHTML='';$('toasts').innerHTML='';
@@ -175,8 +191,7 @@ Object.assign(ICON,{
 });
 AIRS.bmb='<path class="bd" d="M14 0L4 -4L-10 -16L-14 -16L-8 -4L-13 -3L-14 0L-13 3L-8 4L-14 16L-10 16L4 4Z"/>';
 const FIC=k=>U[k].d==='f';
-function counter(u){const dg=digL(u);return counter0(u)+(dg?`<path class="dig" d="M-13 15.5h${(dg*9).toFixed(0)}M-13 18.5h${(dg*9).toFixed(0)}"/>`:'')}
-function counter0(u){
+function counter(u){
   if(FIC(u.k))return`<g transform="scale(.86)"><rect class="bd" x="-16" y="-12" width="32" height="24" rx="3" fill="${u.s==='B'?'#21477f':'#8a2a22'}" stroke="#000000b0" stroke-width="1.3"/><g transform="translate(0,-1) scale(.75)" fill="#fff" stroke="#fff">${ICON[u.k]}</g><rect x="-14" y="8" width="28" height="2.6" rx="1.3" fill="#00000080"/><rect class="hp" x="-14" y="8" width="28" height="2.6" rx="1.3" fill="#fff"/></g>`;
   return`<rect class="rvb" x="-20" y="-14" width="40" height="28" rx="6" fill="none" stroke="#fff" stroke-width="1.6" stroke-dasharray="3 2.5"/><rect class="bd" x="-17" y="-11" width="34" height="22" rx="4" fill="${colr(u.s)}" stroke="#000000a0" stroke-width="1.3"/><rect x="-15.5" y="-9.6" width="31" height="3.5" rx="1.7" fill="#ffffff30"/><text class="uid" x="-14.5" y="0.5">${u.id}</text><g transform="translate(9.5,-1.5) scale(.58)" fill="#fff" stroke="#fff">${ICON[u.k]||''}</g><rect x="-14" y="5" width="28" height="3" rx="1.5" fill="#00000070"/><rect class="hp" x="-14" y="5" width="28" height="3" rx="1.5" fill="#fff"/>${EMIT.has(u.k)?'<g class="emi" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"><path d="M17.5 -15a5 5 0 0 1 0 7M21 -18.5a10 10 0 0 1 0 14"/></g>':''}`;
 }
@@ -257,8 +272,11 @@ function drawUnits(){
     g.classList.toggle('sel',!!(hum&&hum.sel===u.id||insp===u.id));
     const em=g.querySelector('.emi');if(em)em.style.display=u.em?'':'none';
     const rv=g.querySelector('.rvb');if(rv)rv.style.display=u.rv&&!u.em?'':'none';
+    if(!isA(u)){const dg=digL(u),w=(dg*9).toFixed(0);let p=g.querySelector('.dig');
+      if(!dg){if(p)p.remove()}else{if(!p){p=document.createElementNS(NS,'path');p.setAttribute('class','dig');g.appendChild(p)}p.setAttribute('d',`M-13 15.5h${w}M-13 18.5h${w}`)}}
   }
 }
+const unlab=t=>{if(!t||t.length<4)return null;const c=+t.slice(0,2)-1,w=+t.slice(2,4)-1;return c>=0&&c<W&&w>=0&&w<H?w*W+c:null};
 function fx(r){
   if(!r||r.pol||r.u==='생산')return Promise.resolve();
   const ms=SPD[speed];
@@ -268,6 +286,10 @@ function fx(r){
   const ln=(x1,y1,x2,y2,s,cl='')=>`<line class="shot ${cl}" x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${s==='B'?'#9cc2ff':'#ffb0a6'}"/>`;
   const pop=(x,y,t,k='')=>`<text class="pop ${k}" x="${x.toFixed(1)}" y="${y.toFixed(1)}">${t}</text>`;
   const boom=(x,y)=>`<g transform="translate(${x.toFixed(1)},${y.toFixed(1)})"><circle class="boom" r="16" fill="#ffb347" fill-opacity=".8"/></g>`;
+  const mvs=r.mv||r.after;
+  if(mvs){const u=byId(r.u),[a,b]=mvs.split('→').map(unlab);
+    if(u&&a!=null&&b!=null&&a!==b&&(!vs||u.s===vs||(u.hp>0&&sees(vs,u)&&idd(vs,u)))){const dy=isA(u)?-13:6;
+      add(`<line class="trail ${u.s}" x1="${X(a).toFixed(1)}" y1="${(Y(a)+dy).toFixed(1)}" x2="${X(b).toFixed(1)}" y2="${(Y(b)+dy).toFixed(1)}"/><circle class="trail ${u.s}" r="3" cx="${X(b).toFixed(1)}" cy="${(Y(b)+dy).toFixed(1)}"/>`)}}
   for(const sh of r.shots||[]){const z=byId(sh.z);if(!z)continue;const x2=X(sh.ai),y2=Y(sh.ai)-13;add(ln(X(sh.zi),Y(sh.zi)+(sh.ty==='a2a'?-13:5),x2,y2,z.s,sh.ty==='aaa'?'':'msl')+pop(x2,y2-4,sh.hit?(sh.kill?'격추':`-${sh.d}`):'회피',sh.kill?'k':'')+(sh.kill?boom(x2,y2):''))}
   if(r.at){
     const a=byId(r.u),e=state.units.find(x=>x.id===r.at.t||x.sig===r.at.t);
@@ -364,13 +386,14 @@ function chips(s,mini){
 function renderHud(){
   const vs=viewSide();
   $('turnTag').textContent=state.over?'종료':`턴 ${state.turn}/${MAXT}`;
-  const ph=$('phase');ph.textContent=state.over?(state.over.w==='D'?'무승부':SN[state.over.w]+' 승리'):hum?`${SN[hum.s]} 명령 입력`:busy?'동시 실행 중':mode==='watch'?(running?'관전 중':'일시정지'):'대기';
+  const ph=$('phase');ph.textContent=replaying?'다시 보기':state.over?(state.over.w==='D'?'무승부':SN[state.over.w]+' 승리'):hum?`${SN[hum.s]} 명령 입력`:busy?'동시 실행 중':mode==='watch'?(running?'관전 중':'일시정지'):'대기';
   ph.classList.toggle('live',!!hum);
   $('res').innerHTML=mode==='menu'?'':vs?chips(vs):chips('B',1)+chips('R',1);
   $('endt').hidden=!hum;$('prodBtn').hidden=!hum;
   $('spec').hidden=mode!=='watch';
   $('go').textContent=running?'일시정지':'재생';$('go').disabled=!!state.over;
   $('step').disabled=busy||!!state.over;
+  $('replay').hidden=!lastRep||mode==='menu';$('replay').disabled=replaying||(busy&&!hum);
   $('spd').value=speed;$('vw').value=view;
 }
 const renderCtl=renderHud;
@@ -543,14 +566,15 @@ function initMenu(){
 }
 
 /* ---------- events ---------- */
-$('map').addEventListener('click',ev=>{const p=ev.target.closest('[data-i]');if(p)onHex(+p.dataset.i)});
+$('map').addEventListener('click',ev=>{if(replaying)return;const p=ev.target.closest('[data-i]');if(p)onHex(+p.dataset.i)});
 $('map').addEventListener('mousemove',ev=>{const p=ev.target.closest('[data-i]');if(p)hexTip(+p.dataset.i,ev);else $('tip').hidden=true});
 $('map').addEventListener('mouseleave',()=>{$('tip').hidden=true});
 $('go').onclick=()=>{if(running){running=false;renderHud();return}if(state.over)return;running=true;renderHud();loop()};
 $('step').onclick=()=>stepOnce();
+$('replay').onclick=()=>replay();
 $('spd').onchange=ev=>{speed=ev.target.value;savePref();renderAll()};
 $('vw').onchange=ev=>{view=ev.target.value;savePref();renderAll()};
-$('endt').onclick=()=>endHuman();
+$('endt').onclick=()=>{if(!replaying)endHuman()};
 $('prodBtn').onclick=()=>openProd();
 $('prodX').onclick=()=>closeProd();
 $('prodTabs').addEventListener('click',ev=>{const b=ev.target.closest('[data-pt]');if(b){prodTab=b.dataset.pt;renderProd()}});
@@ -564,7 +588,7 @@ $('clr').onclick=()=>{if(!clrArm){clrArm=1;$('clr').textContent='한 번 더 누
 document.querySelector('aside .tabs').addEventListener('click',ev=>{const b=ev.target.closest('[data-tab]');if(!b)return;document.querySelectorAll('aside .tabs button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.pane').forEach(p=>p.hidden=p.id!=='p-'+b.dataset.tab);if(b.dataset.tab==='hist')renderHist();renderAll()});
 $('ros').addEventListener('click',ev=>{const li=ev.target.closest('[data-u]');if(!li)return;const u=byId(li.dataset.u);if(!u||u.hp<=0)return;if(hum&&u.s===hum.s){hum.sel=u.id;hum.mode=null}else insp=u.id;renderAll()});
 $('ucard').addEventListener('click',async ev=>{
-  if(!hum||act)return;const u=byId(hum.sel);if(!u)return;
+  if(!hum||act||replaying)return;const u=byId(hum.sel);if(!u)return;
   const c=ev.target.closest('[data-c]'),l=ev.target.closest('[data-l]'),a=ev.target.closest('[data-a]');
   if(c&&c.dataset.c==='em'){const r={u:u.id,k:u.k,why:''};setEm(u,!u.em,r);hum.e.items.push(r);renderAll()}
   else if(c&&c.dataset.c==='rtb'){const m=moveA(u,abase(u.s,u.i));await doAct({u:u.id,k:u.k,mv:`${lab(m.from)}→${lab(m.to)}`,shots:m.shots,note:m.note,why:'기지 귀환'})}
@@ -575,6 +599,8 @@ for(const[id,f]of[['lyTerr',v=>lyTerr=v],['lyRng',v=>lyRng=v],['lyLbl',v=>lyLbl=
 $('lyTerr').checked=lyTerr;$('lyRng').checked=lyRng;$('lyLbl').checked=lyLbl;
 document.addEventListener('keydown',ev=>{
   if(ev.target.matches('input,select,textarea'))return;
+  if(replaying)return;
+  if(ev.key==='r'||ev.key==='R'||ev.key==='ㄱ'){$('replay').click();return}
   if(ev.key==='Escape'){if(!$('prod').hidden)closeProd();else if(!$('rules').hidden)$('rules').hidden=true;else if(hum){hum.sel=null;hum.mode=null;renderAll()}else{insp=null;renderAll()}}
   else if(ev.key==='Enter'&&hum&&$('prod').hidden){ev.preventDefault();endHuman()}
   else if((ev.key==='p'||ev.key==='P'||ev.key==='ㅔ')&&hum){$('prod').hidden?openProd():closeProd()}
