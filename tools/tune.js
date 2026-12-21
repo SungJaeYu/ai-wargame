@@ -13,7 +13,7 @@ const SPACE={
   reserve:[0,20],muR:[.4,1.4],manCap:[6,20,1],fill:[20,90],maxBuy:[1,6,1],nSpg:[0,4,1],nMlrs:[0,4,1],nMsl:[0,5,1],
   nSam:[0,4,1],nShd:[0,4,1],nAtg:[0,5,1],nFpv:[0,5,1],nLm:[0,4,1],ftrX:[-1,3,1],nEww:[0,2,1],nBmb:[0,2,1],bmbM:[40,150],cybM:[30,200],fillK:[0,4,1],oilLo:[20,80],facW:[0,25],facCap:[0,30],nCp:[0,3,1],ftrCap:[2,10,1],mobLo:[0,30],mobHi:[20,80],mobSup:[20,70],fortThr:[2,14],digStay:[0,6],focus:[0,3],focusF:[0,10]
 };
-let OPP=[{n:'ruleA'},{n:'ruleD'}]; // 리그: 세대마다 명예의 전당 상위가 상대로 추가된다
+let OPP=[{n:'ruleA'},{n:'ruleD'}],LGN=0; // 리그: 세대마다 명예의 전당 상위가 상대로 추가된다
 
 if(!isMainThread){
   const {load}=require('./load.js');const {ctx,run}=load();
@@ -37,11 +37,11 @@ const NW=Math.max(1,os.cpus().length);
 let rs=Date.now()%100000;const rand=()=>{rs=(rs*16807)%2147483647;return rs/2147483647};
 const gauss=()=>{let u=0,v=0;while(!u)u=rand();while(!v)v=rand();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)};
 
-function clampP(k,v){const[a,b,i]=SPACE[k];v=Math.max(a,Math.min(b,v));return i?Math.round(v):+v.toFixed(2)}
+function clampP(k,v){const[a,b,i]=SPACE[k];if(!Number.isFinite(v))v=(a+b)/2;v=Math.max(a,Math.min(b,v));return i?Math.round(v):+v.toFixed(2)}
 function randG(){const p={};for(const k in SPACE){const[a,b]=SPACE[k];p[k]=clampP(k,a+rand()*(b-a))}return{base:rand()<.5?'A':'D',p}}
-function mutate(g,rate=.25,sc=.2){const p={...g.p};for(const k in SPACE){if(rand()>rate)continue;const[a,b]=SPACE[k];p[k]=clampP(k,p[k]+gauss()*sc*(b-a))}return{base:rand()<.1?(g.base==='A'?'D':'A'):g.base,p}}
+function mutate(g,rate=.25,sc=.2){const p={...fromDef(g.base).p,...g.p};for(const k in p)if(p[k]==null)p[k]=0;for(const k in SPACE){if(rand()>rate)continue;const[a,b]=SPACE[k];p[k]=clampP(k,p[k]+gauss()*sc*(b-a))}return{base:rand()<.1?(g.base==='A'?'D':'A'):g.base,p}}
 function cross(x,y){const p={};for(const k in SPACE)p[k]=rand()<.5?x.p[k]:y.p[k];return{base:rand()<.5?x.base:y.base,p}}
-function fromDef(base){const src=fs.readFileSync(path.join(__dirname,'..','js','engine.js'),'utf8');const m=src.match(new RegExp(base+':\\{([^}]*)\\}'));const p={};for(const kv of m[1].replace(/\s/g,'').split(',')){const[k,v]=kv.split(':');if(k in SPACE)p[k]=+v}return{base,p}}
+function fromDef(base){const src0=fs.readFileSync(path.join(__dirname,'..','js','engine.js'),'utf8'),src=src0.slice(src0.indexOf('PDEF='));const m=src.match(new RegExp(base+':\\{([^}]*)\\}'));const p={};for(const kv of m[1].replace(/\s/g,'').split(',')){const[k,v]=kv.split(':');if(k in SPACE)p[k]=+v}return{base,p}}
 
 const pool=Array.from({length:NW},()=>new Worker(__filename));
 function evalAll(cands,seeds){
@@ -80,7 +80,7 @@ async function evalPop(pop){
     console.log(`세대 ${g+1}/${G} · ${((Date.now()-t0)/1000).toFixed(0)}초 · 최고 ${fmt(hall[0])} · 세대 평균 승률 ${(pop.reduce((a,c)=>a+c.r.wr,0)/pop.length*100).toFixed(0)}% · 기본A ${(()=>{const r=CACHE.get(key(fromDef('A')));return r?(r.wr*100).toFixed(0)+'%':'-'})()} 기본D ${(()=>{const r=CACHE.get(key(fromDef('D')));return r?(r.wr*100).toFixed(0)+'%':'-'})()}`);
     fs.writeFileSync(OUT,JSON.stringify({gen:g+1,seeds:SEEDS,best:hall.map(h=>({base:h.base,p:h.p,r:h.r}))},null,1));
     // 리그 갱신: 명예의 전당 1·2위를 상대로 고정(최대 4개 추가). 상대가 바뀌면 점수를 다시 매긴다
-    if(g<G-1){const add=hall.slice(0,2).filter(h=>!OPP.some(o=>o.p&&JSON.stringify(o.p)===JSON.stringify(h.p)));for(const h of add)OPP.push({n:'L'+(OPP.length-1),base:h.base,p:{...h.p}});if(OPP.length>6)OPP=[OPP[0],OPP[1],...OPP.slice(-4)];
+    if(g<G-1){const add=hall.slice(0,2).filter(h=>!OPP.some(o=>o.p&&JSON.stringify(o.p)===JSON.stringify(h.p)));for(const h of add)OPP.push({n:'L'+(++LGN),base:h.base,p:{...h.p}});if(OPP.length>6)OPP=[OPP[0],OPP[1],...OPP.slice(-4)];
       if(add.length){await evalPop(hall);hall.sort((a,b)=>b.r.fit-a.r.fit)}}
     const el=hall.slice(0,4);pop=el.map(e=>({base:e.base,p:{...e.p}}));
     while(pop.length<POP){const r=rand(),a=el[Math.floor(rand()*el.length)];pop.push(r<.35?mutate(cross(a,el[Math.floor(rand()*el.length)]),.15,.15):r<.85?mutate(a):randG())}
