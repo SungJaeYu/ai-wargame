@@ -7,7 +7,7 @@ self.onmessage=ev=>{
     for(const c of m.custom||[]){
       try{const fn=new Function('obs','legal','api',c.code);policyAgent(c.name,fn)}catch(e){bad.push(c.name+': '+e.message)}
     }
-    postMessage({type:'ready',bad,agents:Object.keys(AGENTS)});return;
+    postMessage({type:'ready',bad,agents:Object.entries(AGENTS).map(([k,a])=>({k,n:a.n,d:a.d}))});return;
   }
   if(m.type==='job'){
     const t0=performance.now();

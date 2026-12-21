@@ -1,6 +1,6 @@
 /* 벤치마크 페이지: Web Worker 풀로 라운드로빈 리그 실행 */
 const $=id=>document.getElementById(id);
-const BUILTIN=[
+let BUILTIN=[
   {k:'ruleA',n:'규칙 AI · 공세'},{k:'ruleD',n:'규칙 AI · 방어'},
   {k:'greedy',n:'탐욕 AI'},{k:'random',n:'무작위'}
 ];
@@ -37,7 +37,7 @@ function agList(){return[...BUILTIN,...custom.map(c=>({k:c.name,n:c.name,c:1}))]
 function nm(k){const a=agList().find(x=>x.k===k);return a?a.n:k}
 function renderAgents(){
   const prev=sel||new Set(BUILTIN.map(a=>a.k));
-  $('agList').innerHTML=agList().map(a=>`<label class="ag"><input type="checkbox" value="${esc(a.k)}" ${prev.has(a.k)?'checked':''}> ${esc(a.n)} ${a.c?'<small>사용자</small><button class="rm" data-rm="'+esc(a.k)+'" aria-label="삭제">✕</button>':''}</label>`).join('');
+  $('agList').innerHTML=agList().map(a=>`<label class="ag" title="${esc(a.d||'')}"><input type="checkbox" value="${esc(a.k)}" ${prev.has(a.k)?'checked':''}> ${esc(a.n)} ${a.c?'<small>사용자</small><button class="rm" data-rm="'+esc(a.k)+'" aria-label="삭제">✕</button>':''}</label>`).join('');
   $('agList').querySelectorAll('input').forEach(i=>i.onchange=()=>{sel=chosen()});
   $('agList').querySelectorAll('[data-rm]').forEach(b=>b.onclick=e=>{e.preventDefault();custom=custom.filter(c=>c.name!==b.dataset.rm);save();renderAgents()});
 }
@@ -153,3 +153,5 @@ $('csv').onclick=()=>{
 $('json').onclick=()=>{const{A}=stats();dl('wargame-league.json',JSON.stringify({ranking:A,games:results},null,1),'application/json')};
 
 renderAgents();render();
+// 내장 에이전트 목록은 엔진에서 받아온다
+try{const pw=new Worker('js/bench-worker.js');pw.onmessage=ev=>{if(ev.data.type==='ready'){BUILTIN=ev.data.agents;renderAgents();pw.terminate()}};pw.postMessage({type:'init',custom:[]})}catch(e){}
