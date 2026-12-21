@@ -97,6 +97,9 @@ const WG={
   obs:s=>obsOf(s),
   legal:s=>legalOf(s),
   plan:(agent,s)=>AGENTS[agent].plan(s),
+  /* rule AI with parameter overrides: base 'A'|'D', over = {param:value} (see PDEF) */
+  planParams:(base,over,s)=>planAI(s,base==='A'?'A':'D',over||{}),
+  params:()=>JSON.parse(JSON.stringify(PDEF)),
   step(orders){
     const before={B:scoreOf('B'),R:scoreOf('R')};
     state.ev={B:[],R:[]};state.pev=[];const res=[];

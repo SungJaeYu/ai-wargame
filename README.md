@@ -7,7 +7,9 @@
 - `js/engine.js` — 게임 엔진 (DOM 의존 없음, Node·Worker 공용)
 - `js/agents.js` — 내장 에이전트 + Gym 형식 API `WG`
 - `tools/bench.js` — 헤드리스 리그, `tools/env-server.js` — JSON 줄 프로토콜 서버
-- `python/wargame_env.py` — Python Gym 스타일 래퍼
+- `python/wargame_env.py` — Python Gym 스타일 래퍼 (유닛 단위 명령)
+- `python/macro_env.py`, `python/train_reinforce.py` — 강화학습 베이스라인 (작전 태세 선택, numpy만 사용)
+- `tools/tune.js`, `tools/validate.js` — 규칙 AI 파라미터 리그 탐색·검증
 
 ## 실행
 
@@ -15,7 +17,11 @@
 python3 -m http.server 8000   # http://localhost:8000
 node tools/bench.js 20 ruleA,ruleD,greedy,random 1
 python3 python/wargame_env.py
+python3 python/train_reinforce.py --iters 30 --batch 12   # RL 베이스라인 학습
+node tools/tune.js 8 16 4 tune-out.json                  # 규칙 AI 리그 탐색
 ```
+
+처음이면 메뉴의 "튜토리얼"로 시작한다. 각 턴 결과는 상단 "↺ 다시 보기"(R)로 다시 재생할 수 있다.
 
 플레이: https://sungjaeyu.github.io/ai-wargame/ · 벤치마크: https://sungjaeyu.github.io/ai-wargame/bench.html
 
@@ -47,3 +53,26 @@ WG.step({B: orders, R: orders})      // {obs, reward, done, info}
 ```
 
 명령 형식은 `bench.html` 하단 문서 참고.
+
+## 강화학습 베이스라인 (Python)
+
+유닛 단위 행동 공간은 너무 크다. 그래서 계층형으로 나눴다.
+
+- 상위(학습): 매 턴 작전 태세 8개 중 하나를 고른다. 공세 기본, 방어 기본, 기동 돌파, 진지 고수, 항공 우세, 화력 집중, 총동원, 긴축.
+- 하위(고정): 규칙 AI가 고른 태세의 파라미터로 실제 명령을 만든다. `env-server`의 `planp` 명령을 쓴다.
+- 관측: 22차원 특징. 턴, 자금, 유류, 전력, 지지도, 여론, 병력, 동원, 점수차, 부대 수, 도시, 진지, 탄약 등.
+- 보상: 매 턴 점수 변화 /100, 종료 시 승 +1, 패 −1, 무 0.
+
+```sh
+python3 python/train_reinforce.py --baselines --games 12      # 고정 태세별 승률
+python3 python/train_reinforce.py --iters 30 --batch 12       # REINFORCE 학습 → python/policy.npz
+python3 python/train_reinforce.py --eval python/policy.npz    # 탐욕 정책 평가
+```
+
+`gymnasium`이 설치돼 있으면 `GymMacroEnv`(Discrete 8, Box 22)를 stable-baselines3 등에 바로 넣을 수 있다.
+
+```python
+from macro_env import GymMacroEnv
+from stable_baselines3 import PPO
+PPO("MlpPolicy", GymMacroEnv("B", "ruleA"), n_steps=256).learn(20_000)
+```

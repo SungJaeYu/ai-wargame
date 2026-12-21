@@ -13,16 +13,16 @@ const SPACE={
   reserve:[0,20],muR:[.4,1.4],manCap:[6,20,1],fill:[20,90],maxBuy:[1,6,1],nSpg:[0,4,1],nMlrs:[0,4,1],nMsl:[0,5,1],
   nSam:[0,4,1],nShd:[0,4,1],nAtg:[0,5,1],nFpv:[0,5,1],nLm:[0,4,1],ftrX:[-1,3,1],nEww:[0,2,1],nBmb:[0,2,1],bmbM:[40,150],cybM:[30,200],fillK:[0,4,1],oilLo:[20,80],facW:[0,25],facCap:[0,30],nCp:[0,3,1],ftrCap:[2,10,1],mobLo:[0,30],mobHi:[20,80],mobSup:[20,70],fortThr:[2,14],digStay:[0,6],focus:[0,3],focusF:[0,10]
 };
-const OPP=['ruleA','ruleD'];
+let OPP=[{n:'ruleA'},{n:'ruleD'}]; // 리그: 세대마다 명예의 전당 상위가 상대로 추가된다
 
 if(!isMainThread){
   const {load}=require('./load.js');const {ctx,run}=load();
-  run(`var CAND={};AGENTS.cand={n:'cand',plan:s=>planAI(s,CAND.b,CAND.p)}`);
+  run(`var CAND={},OPPP={};AGENTS.cand={n:'cand',plan:s=>planAI(s,CAND.b,CAND.p)};AGENTS.lg={n:'lg',plan:s=>planAI(s,OPPP.b,OPPP.p)}`);
   parentPort.on('message',j=>{
     ctx.__j=j;
     try{
-      run(`CAND={b:__j.base,p:__j.p}`);
-      const a=j.side==='B'?'cand':j.opp,b=j.side==='B'?j.opp:'cand';
+      run(`CAND={b:__j.base,p:__j.p};if(__j.opp.p)OPPP={b:__j.opp.base,p:__j.opp.p}`);
+      const on=j.opp.p?'lg':j.opp.n,a=j.side==='B'?'cand':on,b=j.side==='B'?on:'cand';
       const r=run(`WG.play(${JSON.stringify(a)},${JSON.stringify(b)},${j.seed})`);
       const me=j.side,fo=me==='B'?'R':'B';
       parentPort.postMessage({id:j.id,w:r.winner===me?1:r.winner===fo?0:.5,m:r.vp[me]-r.vp[fo],how:r.how,turns:r.turns});
@@ -60,7 +60,7 @@ function evalAll(cands,seeds){
 }
 const fmt=x=>`${x.base} 승률 ${(x.r.wr*100).toFixed(0)}% 점차 ${x.r.mm.toFixed(1)} fit ${x.r.fit.toFixed(3)}`;
 
-const CACHE=new Map(),key=c=>JSON.stringify([c.base,c.p]);
+const CACHE=new Map(),key=c=>JSON.stringify([c.base,c.p,OPP.map(o=>o.n)]);
 async function evalPop(pop){
   const todo=pop.filter(c=>!CACHE.has(key(c)));
   const r=await evalAll(todo,SEEDS);todo.forEach((c,i)=>CACHE.set(key(c),r[i]));
@@ -76,8 +76,12 @@ async function evalPop(pop){
   for(let g=0;g<G;g++){
     await evalPop(pop);
     const seen=new Set();hall=[...hall,...pop].sort((a,b)=>b.r.fit-a.r.fit).filter(c=>{const k=key(c);if(seen.has(k))return false;seen.add(k);return true}).slice(0,8);
-    console.log(`세대 ${g+1}/${G} · ${((Date.now()-t0)/1000).toFixed(0)}초 · 최고 ${fmt(hall[0])} · 세대 평균 승률 ${(pop.reduce((a,c)=>a+c.r.wr,0)/pop.length*100).toFixed(0)}% · 기본A ${(CACHE.get(key(fromDef('A'))).wr*100).toFixed(0)}% 기본D ${(CACHE.get(key(fromDef('D'))).wr*100).toFixed(0)}%`);
+    console.log(`리그 상대: ${OPP.map(o=>o.n).join(', ')}`);
+    console.log(`세대 ${g+1}/${G} · ${((Date.now()-t0)/1000).toFixed(0)}초 · 최고 ${fmt(hall[0])} · 세대 평균 승률 ${(pop.reduce((a,c)=>a+c.r.wr,0)/pop.length*100).toFixed(0)}% · 기본A ${(()=>{const r=CACHE.get(key(fromDef('A')));return r?(r.wr*100).toFixed(0)+'%':'-'})()} 기본D ${(()=>{const r=CACHE.get(key(fromDef('D')));return r?(r.wr*100).toFixed(0)+'%':'-'})()}`);
     fs.writeFileSync(OUT,JSON.stringify({gen:g+1,seeds:SEEDS,best:hall.map(h=>({base:h.base,p:h.p,r:h.r}))},null,1));
+    // 리그 갱신: 명예의 전당 1·2위를 상대로 고정(최대 4개 추가). 상대가 바뀌면 점수를 다시 매긴다
+    if(g<G-1){const add=hall.slice(0,2).filter(h=>!OPP.some(o=>o.p&&JSON.stringify(o.p)===JSON.stringify(h.p)));for(const h of add)OPP.push({n:'L'+(OPP.length-1),base:h.base,p:{...h.p}});if(OPP.length>6)OPP=[OPP[0],OPP[1],...OPP.slice(-4)];
+      if(add.length){await evalPop(hall);hall.sort((a,b)=>b.r.fit-a.r.fit)}}
     const el=hall.slice(0,4);pop=el.map(e=>({base:e.base,p:{...e.p}}));
     while(pop.length<POP){const r=rand(),a=el[Math.floor(rand()*el.length)];pop.push(r<.35?mutate(cross(a,el[Math.floor(rand()*el.length)]),.15,.15):r<.85?mutate(a):randG())}
   }
