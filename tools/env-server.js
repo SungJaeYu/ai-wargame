@@ -1,0 +1,27 @@
+#!/usr/bin/env node
+// JSON-lines environment server. One request per line on stdin, one response per line on stdout.
+// {"cmd":"reset","seed":1}            -> {"obs":{B,R}}
+// {"cmd":"legal","side":"B"}          -> legal actions
+// {"cmd":"plan","agent":"ruleA","side":"R"} -> built-in agent orders
+// {"cmd":"step","orders":{"B":{},"R":{}}}  -> {obs,reward,done,info}
+// {"cmd":"summary"} / {"cmd":"agents"}
+const {load}=require('./load.js');const {ctx,run}=load();
+const rl=require('readline').createInterface({input:process.stdin});
+const out=o=>process.stdout.write(JSON.stringify(o)+'\n');
+rl.on('line',line=>{
+  if(!line.trim())return;
+  let m;try{m=JSON.parse(line)}catch(e){return out({error:'bad json'})}
+  try{
+    ctx.__m=m;
+    switch(m.cmd){
+      case'reset':out({obs:run('WG.reset(__m.seed||1)')});break;
+      case'obs':out(run('WG.obs(__m.side)'));break;
+      case'legal':out(run('WG.legal(__m.side)'));break;
+      case'plan':out(run('WG.plan(__m.agent,__m.side).rec'));break;
+      case'step':{const r=run('WG.step(__m.orders||{})');if(!m.events)delete r.info.events;out(r);break}
+      case'summary':out(run('WG.summary()'));break;
+      case'agents':out(run('Object.keys(WG.agents)'));break;
+      default:out({error:'unknown cmd'});
+    }
+  }catch(e){out({error:String(e.message||e)})}
+});

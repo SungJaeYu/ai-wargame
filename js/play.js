@@ -1,0 +1,574 @@
+/* ---------- play page ---------- */
+const $=id=>document.getElementById(id);
+const colr=s=>s==='B'?'var(--blue)':'var(--red)';
+const SPD={slow:1000,mid:520,fast:160,max:0};
+const AN=k=>k==='human'?'사람':AGENTS[k]?AGENTS[k].n:k;
+let ctl={B:'human',R:'ruleA'},mode='menu',view='all',speed='mid',running=false,busy=false,runId=0,hum=null,act=0,hist=[],drawnV=-1,insp=null,lyTerr=true,lyRng=true,lyLbl=true,prodTab='G',clrArm=0;
+try{const p=JSON.parse(localStorage.getItem('wg5-pref')||'{}');if(SPD[p.speed]!==undefined)speed=p.speed;if(p.view)view=p.view;if(p.ly){[lyTerr,lyRng,lyLbl]=p.ly}hist=JSON.parse(localStorage.getItem('wg5-hist')||'[]');if(!Array.isArray(hist))hist=[]}catch(e){}
+const savePref=()=>{try{localStorage.setItem('wg5-pref',JSON.stringify({speed,view,ly:[lyTerr,lyRng,lyLbl]}))}catch(e){}};
+const saveHist=()=>{try{localStorage.setItem('wg5-hist',JSON.stringify(hist.slice(-300)))}catch(e){}};
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+
+/* ---------- turn flow ---------- */
+async function runTurn(id){
+  const e={t:state.turn,sides:{},res:[],err:''};
+  state.log.unshift(e);if(state.log.length>40)state.log.pop();
+  state.ev={B:[],R:[]};state.pev=[];
+  const P={};
+  for(const s of['B','R'])if(ctl[s]!=='human'){const p=AGENTS[ctl[s]].plan(s);P[s]=p.rec;e.sides[s]={c:ctl[s],assess:p.assess,plan:p.plan,items:p.items}}
+  for(const s of['B','R'])if(ctl[s]==='human'){
+    const real=state,side={c:'human',items:[]};e.sides[s]=side;
+    state=sandbox();bump();updateSeen();REC={};
+    await new Promise(res=>{hum={s,e:side,res,sel:null,mode:null};renderAll()});
+    const rec=REC;REC=null;
+    if(id!==runId)return;
+    state=real;bump();updateSeen();P[s]=rec;
+  }
+  state.pev=[];renderAll();
+  for(const r of resolveGen(P)){if(id!==runId)return;e.res.push(r);for(const x of state.pev)e.res.push(x);state.pev=[];renderAll();await fx(r)}
+  if(id!==runId)return;
+  endTurn();for(const x of state.pev)e.res.push(x);state.pev=[];
+  toastTurn(e);
+  if(state.over)finish();
+  renderAll();
+}
+async function loop(){
+  if(busy)return;busy=true;const id=runId;renderCtl();
+  try{while((running||hasHuman())&&!state.over&&id===runId){await runTurn(id);if(!hasHuman()&&!running)break}}
+  catch(err){running=false;console.error(err);if(state.log[0])state.log[0].err=`오류: ${err?.message||err}`}
+  finally{if(id===runId){busy=false;if(state.over)running=false;renderAll()}}
+}
+const hasHuman=()=>ctl.B==='human'||ctl.R==='human';
+async function stepOnce(){
+  if(busy||state.over)return;busy=true;const id=runId;renderCtl();
+  try{await runTurn(id)}catch(err){console.error(err);if(state.log[0])state.log[0].err=`오류: ${err?.message||err}`}
+  finally{if(id===runId){busy=false;renderAll()}}
+}
+function finish(){
+  if(state.rec)return;state.rec=1;running=false;
+  hist.push({b:ctl.B,r:ctl.R,w:state.over.w,how:state.over.how,vp:[state.vp.B,state.vp.R],t:state.turn,seed:state.seed});
+  saveHist();renderHist();
+}
+function reset(seed){
+  runId++;running=false;busy=false;insp=null;
+  if(hum){const h=hum;hum=null;h.res()}
+  state=newGame(seed);updateSeen();initEco();
+  $('lu').innerHTML='';$('lf').innerHTML='';$('toasts').innerHTML='';
+  drawTerrain();renderAll();
+  if(hasHuman())loop();
+}
+
+/* ---------- human ---------- */
+async function doAct(r){hum.e.items.push(r);act=1;renderAll();await fx(r);act=0;renderAll()}
+async function onHex(i){
+  if(!hum){const us=state.units.filter(x=>x.hp>0&&!x.cr&&x.i===i&&(!viewSide()||x.s===viewSide()||sees(viewSide(),x)&&idd(viewSide(),x)));if(us.length){const ix=us.findIndex(x=>x.id===insp);insp=us[(ix+1)%us.length].id}else insp=null;renderAll();return}
+  if(act)return;
+  const s=hum.s,su=hum.sel&&byId(hum.sel);
+  if(hum.mode&&su&&su.hp>0){const ty=hum.mode;hum.mode=null;if(engOpts(su,ty).includes(i)&&engCan(su)){const r=engDo(su,ty,i);await doAct({u:su.id,k:su.k,act:r.txt,err:r.err,why:''})}else renderAll();return}
+  if(su&&su.hp>0){
+    const es=state.units.filter(e=>e.hp>0&&e.s!==s&&e.i===i&&sees(s,e)).sort((a,b)=>(isF(su)||su.k==='sam'||su.k==='shd')?air(b)-air(a):air(a)-air(b));
+    for(const e of es){const k=atkKind(su,e);if(k){await doAct({u:su.id,k:su.k,at:{t:tid(s,e),...fight(su,e,k)},why:''});return}}
+    if(es.length&&!state.units.some(x=>x.hp>0&&!x.cr&&x.s===s&&x.i===i)){toast(`${su.id}: ${whyNot(su,es[0])}`,'');return}
+  }
+  const mine=state.units.filter(x=>x.hp>0&&!x.cr&&x.s===s&&x.i===i);
+  if(mine.length&&!(su&&su.hp>0&&!isA(su)&&!su.mv&&reach(su).D.has(i)&&!mine.some(isFac)&&false)){const ix=mine.findIndex(x=>x.id===hum.sel);hum.sel=mine[(ix+1)%mine.length].id;hum.mode=null;renderAll();return}
+  if(!su||su.hp<=0)return;
+  if(isA(su)){const rem=mvOf(su)-su.mp;if(rem>0&&dist(su.i,i)<=rem){const m=moveA(su,i);if(m.blk){toast(`${su.id}: ${m.note}`);return}await doAct({u:su.id,k:su.k,mv:`${lab(m.from)}→${lab(m.to)}`,shots:m.shots,note:m.note,why:''})}return}
+  if(!su.mv){const R=reach(su);if(R.noOil){toast(`${su.id}: 유류 부족, 이동 불가`);return}if(R.D.has(i)){const m=moveG(su,i,R);await doAct({u:su.id,k:su.k,mv:`${lab(m.from)}→${lab(m.to)}`,note:[m.note,m.cap].filter(Boolean).join(', '),why:''})}}
+}
+function endHuman(){if(!hum||act)return;const h=hum;hum=null;closeProd();h.res()}
+function humBuy(k){if(!hum||act)return;const r=buy(hum.s,k);hum.e.items.push({u:'생산',k:null,act:r.txt,err:r.err,why:''});if(r.err)toast(r.err);renderAll();renderProd()}
+
+/* ---------- drawing ---------- */
+function deco(t,x,y,i){
+  const j=(i*37%7)-3;
+  if(t==='f')return[[-10,5],[0,-5],[10,4],[1,10]].slice(0,3+(i&1)).map(([a,b])=>`<circle cx="${x+a+j*.6}" cy="${y+b}" r="7" fill="#45632f"/><circle cx="${x+a+j*.6-2.2}" cy="${y+b-2.6}" r="3" fill="#89a866"/>`).join('');
+  if(t==='h')return`<path d="M${x-17} ${y+9}Q${x-6} ${y-14} ${x+3} ${y+1}Q${x+9} ${y-8} ${x+17} ${y+9}Z" fill="#8b7349"/><path d="M${x-17} ${y+9}Q${x-6} ${y-14} ${x-2} ${y-3}L${x-8} ${y+9}Z" fill="#cbb183"/>`;
+  if(t==='c')return`<path d="M${x-16} ${y+12}h33" stroke="#00000030" stroke-width="3"/><rect x="${x-14}" y="${y-1}" width="9" height="12" fill="#8f8778"/><rect x="${x-4}" y="${y-10}" width="9" height="21" fill="#a39b8a"/><rect x="${x-4}" y="${y-10}" width="3" height="21" fill="#c6bead"/><rect x="${x+6}" y="${y+2}" width="8" height="9" fill="#7c7466"/>`;
+  if(t==='w')return`<path d="M${x-12} ${y-5}q4-4 8 0t8 0M${x-5} ${y+6}q4-4 8 0t8 0" stroke="#8ab9d4" stroke-width="1.6" fill="none"/>`;
+  if(t==='s')return`<path d="M${x-13+j} ${y-6}q4-3.5 8 0t8 0M${x-4} ${y+7}q4-3.5 8 0t8 0" stroke="#5f95b8" stroke-width="1.3" fill="none"/>`;
+  if(t==='v')return`<rect x="${x-11}" y="${y-1}" width="8" height="7" fill="#9b8f73"/><path d="M${x-12} ${y-1}l5-5 5 5z" fill="#7d6a4f"/><rect x="${x+2}" y="${y+2}" width="8" height="6" fill="#a89c80"/><path d="M${x+1} ${y+2}l5-4.5 5 4.5z" fill="#86714f"/>`;
+  if(t==='a')return`<g transform="rotate(-25 ${x} ${y})"><rect x="${x-24}" y="${y-6}" width="48" height="12" rx="2" fill="#5f5d54"/><path d="M${x-19} ${y}h38" stroke="#e8e4cf" stroke-width="1.4" stroke-dasharray="4 3"/></g>`;
+  if(t==='b')return`<rect x="${x-29}" y="${y-7}" width="58" height="14" fill="#8b6b47"/><path d="M${x-20} ${y-7}v14M${x-10} ${y-7}v14M${x} ${y-7}v14M${x+10} ${y-7}v14M${x+20} ${y-7}v14" stroke="#6b5034" stroke-width="1.2"/><path d="M${x-29} ${y-7}h58" stroke="#b9966b" stroke-width="1.6"/>`;
+  if(t==='i')return`<path d="M${x-14} ${y+12}h28M${x-12} ${y+8}h24" stroke="#8d8878" stroke-width="1.4"/>`;
+  return i%3===0?`<path d="M${x-7+j} ${y+7}l2-5 2 5M${x+5} ${y-2+j*.5}l2-4 2 4" stroke="#a09d6e" stroke-width="1.2" fill="none"/>`:'';
+}
+function drawTerrain(){
+  let h='';
+  for(let i=0;i<N;i++){
+    const t=state.m[i],x=X(i),y=Y(i);
+    h+=`<polygon class="hx${t==='w'||t==='b'||t==='s'?' wt':''}" data-i="${i}" points="${pts(i)}" fill="${FILL[t]}"/>`+deco(t,x,y,i);
+    if(t!=='c')h+=`<text class="hl" x="${x}" y="${(y-S*.6).toFixed(1)}">${lab(i)}</text>`;
+  }
+  $('lt').innerHTML=h;drawnV=state.mapv;
+}
+const EDGE=(()=>{const cr=i=>{const o=[];for(let k=0;k<6;k++){const a=Math.PI/3*k;o.push([+(X(i)+S*Math.cos(a)).toFixed(1),+(Y(i)+S*Math.sin(a)).toFixed(1)])}return o};const C=[];for(let i=0;i<N;i++)C.push(cr(i));const E=new Map();for(let i=0;i<N;i++)for(const j of NB[i]){if(j<i)continue;const c=C[i].filter(p=>C[j].some(q=>Math.abs(q[0]-p[0])<.6&&Math.abs(q[1]-p[1])<.6));if(c.length===2)E.set(i*N+j,c)}return E})();
+function territory(vs){
+  const src={B:[],R:[]};
+  for(const u of state.units){if(u.hp<=0||u.cr||!isG(u))continue;if(vs&&u.s!==vs&&!sees(vs,u))continue;src[u.s].push(u.i)}
+  if(vs)for(const g of ghosts(vs))if(!g.a&&!isN({k:g.k}))src[foe(vs)].push(g.i);
+  for(const c of state.cities)if(c.o)src[c.o].push(c.i);
+  const own=new Array(N).fill(null);
+  for(let h=0;h<N;h++){if(state.m[h]==='s')continue;let db=99,dr=99;for(const i of src.B){const d=dist(i,h);if(d<db)db=d}for(const i of src.R){const d=dist(i,h);if(d<dr)dr=d}own[h]=Math.min(db,dr)>5?sideOf(h):db<dr?'B':dr<db?'R':null}
+  return own;
+}
+function drawTerritory(){
+  if(!lyTerr){$('ltr').innerHTML='';return}
+  const t=territory(viewSide());let h='',ed={B:'',R:'',F:''};
+  for(let i=0;i<N;i++)if(t[i])h+=`<polygon class="t${t[i]}" points="${pts(i)}"/>`;
+  for(const[key,c]of EDGE){const i=Math.floor(key/N),j=key%N,a=t[i],b=t[j];if(state.m[i]==='s'||state.m[j]==='s'||a===b)continue;const seg=`M${c[0][0]} ${c[0][1]}L${c[1][0]} ${c[1][1]}`;if(a&&b)ed.F+=seg;else ed[a||b]+=seg}
+  h+=`<path class="tl B" d="${ed.B}"/><path class="tl R" d="${ed.R}"/><path class="tl F" d="${ed.F}"/>`;
+  $('ltr').innerHTML=h;
+}
+const ICON={
+  arm:'<rect x="-10" y="0" width="20" height="6.5" rx="3.2"/><rect x="-6" y="-5" width="10" height="5.5" rx="1.5"/><path d="M4 -2.6h9" stroke-width="2.2" fill="none"/>',
+  inf:'<path d="M-8 3a8 8 0 0 1 16 0z"/><path d="M-10.5 3.6h21" stroke-width="2.2"/>',
+  eng:'<path d="M-10 7V-5h20v12M0 -5v12" stroke-width="2.6" fill="none"/>',
+  spg:'<rect x="-11" y="1" width="20" height="6.5" rx="3.2"/><rect x="-8" y="-4.5" width="11" height="5.5" rx="1.2"/><path d="M2 -3L13 -11" stroke-width="2.4" fill="none"/>',
+  msl:'<rect x="-11" y="3" width="21" height="5" rx="2.5"/><path d="M-8 1L8 -8.5" stroke-width="3.6" stroke-linecap="round" fill="none"/><path d="M7.5 -12.5L13.5 -11L9.5 -6.5Z"/>',
+  sam:'<rect x="-11" y="2.5" width="21" height="5.5" rx="2.7"/><path d="M-7 1L4 -10M-1 2L10 -9" stroke-width="2.8" stroke-linecap="round" fill="none"/>',
+  shd:'<rect x="-11" y="3" width="21" height="5" rx="2.5"/><circle cx="-2" cy="0" r="4.2"/><path d="M-1 -2L8 -11M2 0L11 -9" stroke-width="1.8" fill="none"/>',
+  rdr:'<path d="M-10 -9Q-12 5 4 6Z"/><path d="M-3 0L5 8M-6 8.5h14" stroke-width="2.2" fill="none"/>',
+  jam:'<path d="M0 9V-9" stroke-width="2.2" fill="none"/><path d="M4 -9l4 3-4 3 4 3-4 3M-4 -9l-4 3 4 3-4 3 4 3" stroke-width="1.7" fill="none"/>',
+  dcy:'<rect x="-11" y="2.5" width="21" height="5.5" rx="2.7" fill="none" stroke-width="1.4" stroke-dasharray="2.6 1.8"/><path d="M-7 1L4 -10M-1 2L10 -9" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="3 2.2" fill="none"/>',
+  cp:'<path d="M-6 10V-10" stroke-width="2.2" fill="none"/><path d="M-6 -10h14l-3.5 4.5 3.5 4.5h-14z"/>',
+  wing:'<path d="M12 0L4 -1.6L-1 -10L-4 -10L-2 -1.6L-8 -1.6L-10.5 -5H-12.5L-11.5 0L-12.5 5H-10.5L-8 1.6L-2 1.6L-4 10L-1 10L4 1.6Z"/>',
+  mnt:'<rect x="-12" y="-6" width="14" height="10" rx="1"/><path d="M3 -3h5l3.5 3.5V4H3z"/><path d="M-5 -4v6M-8 -1h6" stroke="#1b2014" stroke-width="2" fill="none"/><circle cx="-7" cy="6.5" r="2.6" fill="#1b2014" stroke-width="1.3"/><circle cx="6" cy="6.5" r="2.6" fill="#1b2014" stroke-width="1.3"/>',
+  mar:'<path d="M-8 3a8 8 0 0 1 16 0z"/><path d="M-10.5 3.6h21" stroke-width="2.2"/><path d="M-6 9q6-4 12 0" stroke-width="1.6" fill="none"/>',
+  ddg:'<path d="M-13 1h26l-4 6h-18z"/><rect x="-6" y="-5" width="9" height="6"/><path d="M-1 -5v-6M-4 -9h6" stroke-width="1.6" fill="none"/><path d="M5 -1l7 -3" stroke-width="1.8" fill="none"/>',
+  ffg:'<path d="M-13 1h26l-4 6h-18z"/><rect x="-5" y="-4" width="8" height="5"/><path d="M-1 -4v-5" stroke-width="1.6" fill="none"/>',
+  usv:'<path d="M-12 1h22l-5 5h-14z"/><path d="M-3 -4v5M-6 -4h6" stroke-width="1.6" fill="none"/><circle cx="5" cy="-2" r="2"/>',
+  ssk:'<ellipse cx="0" cy="3" rx="13" ry="4"/><rect x="-3" y="-4" width="6" height="5" rx="1"/>',
+  lst:'<path d="M-13 0h26l-3 7h-20z"/><rect x="-9" y="-5" width="14" height="5" fill="none" stroke-width="1.5"/>',
+  sof:'<path d="M-9 6L0 -9L9 6Z" fill="none" stroke-width="2.2"/><path d="M-4 2h8" stroke-width="2"/>',
+  abn:'<path d="M-8 3a8 8 0 0 1 16 0z"/><path d="M-10.5 3.6h21" stroke-width="2.2"/><path d="M-9 -6q9 -8 18 0" stroke-width="1.6" fill="none"/>',
+  site:'<path d="M-11 8h22M-8 8V-4h16V8M-8 -4l16 12M8 -4L-8 8" stroke-width="1.6" fill="none" stroke-dasharray="3 2"/>',
+  dep:'<path d="M-11 8V-3L0 -10L11 -3V8Z"/><rect x="-4" y="0" width="8" height="8" fill="#1b2014"/>',
+  abm:'<rect x="-11" y="3" width="21" height="5" rx="2.5"/><rect x="-8" y="-9" width="5" height="11" rx="1"/><rect x="-1.5" y="-9" width="5" height="11" rx="1"/><rect x="5" y="-9" width="5" height="11" rx="1"/>',
+  sup:'<rect x="-12" y="-6" width="14" height="10" rx="1"/><path d="M3 -3h5l3.5 3.5V4H3z"/><circle cx="-7" cy="6.5" r="2.6" fill="#1b2014" stroke-width="1.3"/><circle cx="6" cy="6.5" r="2.6" fill="#1b2014" stroke-width="1.3"/>'
+};
+const JET='M15 0L5 -2.6L-1 -12L-5 -12L-2.5 -2.6L-10 -2.6L-13 -7.5L-15.5 -7.5L-14 0L-15.5 7.5L-13 7.5L-10 2.6L-2.5 2.6L-5 12L-1 12L5 2.6Z';
+const AIRS={
+  ftr:`<path class="bd" d="${JET}"/>`,
+  uav:'<path class="bd" d="M11 0L6 -1.6L2 -14L-1 -14L-1 -1.6L-9 -1.6L-12 -5.5L-13.5 -5.5L-12.5 0L-13.5 5.5L-12 5.5L-9 1.6L-1 1.6L-1 14L2 14L6 1.6Z"/>',
+  aew:'<path class="bd" d="M14 0L9 -2L2 -2L-3 -14L-6.5 -14L-4 -2L-11 -2L-14 -6L-16 -6L-15 0L-16 6L-14 6L-11 2L-4 2L-6.5 14L-3 14L2 2L9 2Z"/><circle class="bd" cx="-2" cy="0" r="5.6"/>',
+  hel:'<path class="bd" d="M10 0C10 -4 6 -5 2 -5C-2 -5 -4 -3 -5 -1.2L-15 -1L-17 -5L-18.5 -5L-17.5 0L-18.5 5L-17 5L-15 1L-5 1.2C-4 3 -2 5 2 5C6 5 10 4 10 0Z"/><path d="M-9 -9L13 9M-9 9L13 -9" stroke-width="1.6" fill="none" stroke-linecap="round"/>',
+  lm:'<path class="bd" d="M11 0L-7 -9L-3 0L-7 9Z"/>',
+  trn:'<path class="bd" d="M15 0L11 -3L3 -3L0 -16L-4 -16L-3 -3L-11 -3L-14 -8L-16.5 -8L-15.5 0L-16.5 8L-14 8L-11 3L-3 3L-4 16L0 16L3 3L11 3Z"/>',
+  tnk:'<path class="bd" d="M15 0L10 -2.4L3 -2.4L-3 -15L-6.5 -15L-4 -2.4L-12 -2.4L-15 -7L-17 -7L-16 0L-17 7L-15 7L-12 2.4L-4 2.4L-6.5 15L-3 15L3 2.4L10 2.4Z"/><path d="M-16 0h-6" stroke-width="2" fill="none"/>'
+};
+Object.assign(ICON,{
+  ifv:'<rect x="-11" y="1" width="21" height="6.5" rx="3.2"/><rect x="-6" y="-4.5" width="9" height="5" rx="1.2"/><path d="M3 -2.5h7" stroke-width="1.8" fill="none"/><circle cx="-7" cy="-3" r="2.4"/>',
+  mlrs:'<rect x="-12" y="2" width="22" height="5" rx="1.5"/><circle cx="-8" cy="8" r="2.2"/><circle cx="6" cy="8" r="2.2"/><path d="M-9 1L5 -8L9 -3L-5 6Z"/>',
+  atg:'<path d="M-8 6a8 8 0 0 1 16 0z"/><path d="M-6 -2L11 -10" stroke-width="2.4" fill="none"/><path d="M9 -12.5L14 -10.5L10.5 -7Z"/>',
+  fpv:'<path d="M-8 -8L8 8M8 -8L-8 8" stroke-width="2.4" fill="none"/><circle cx="-9" cy="-9" r="3.6" fill="none" stroke-width="1.6"/><circle cx="9" cy="-9" r="3.6" fill="none" stroke-width="1.6"/><circle cx="-9" cy="9" r="3.6" fill="none" stroke-width="1.6"/><circle cx="9" cy="9" r="3.6" fill="none" stroke-width="1.6"/><rect x="-3" y="-3" width="6" height="6"/>',
+  cdm:'<rect x="-12" y="3" width="21" height="5" rx="2.5"/><path d="M-8 1L7 -8" stroke-width="3.4" stroke-linecap="round" fill="none"/><path d="M-12 11q3-3 6 0t6 0t6 0t6 0" stroke-width="1.4" fill="none"/>',
+  fG:'<path d="M-12 9V-2l6-4v4l6-4v4l6-4V-9h4V9Z"/>',
+  fA:'<path d="M-12 9V0l8-5v5l8-5v14Z"/><path d="M12 -4L4 -5L1 -11L-1 -11L0 -5L-4 -5" stroke-width="1.6" fill="none"/>',
+  fS:'<path d="M-12 9h24l-3 -5h-18z"/><path d="M-4 4V-11h10M2 -11v6" stroke-width="2" fill="none"/>',
+  fM:'<rect x="-11" y="-2" width="7" height="11" rx="3.5"/><rect x="-3" y="-6" width="7" height="15" rx="3.5"/><rect x="5" y="-2" width="7" height="11" rx="3.5"/>',
+  ref:'<rect x="-12" y="-1" width="9" height="10" rx="2"/><rect x="-1" y="2" width="8" height="7" rx="2"/><path d="M9 9V-11" stroke-width="2.4" fill="none"/><path d="M9 -11l3 -2" stroke-width="1.6" fill="none"/>',
+  pwr:'<path d="M-11 9V-1h12V9Z"/><path d="M4 9V-10h5V9Z"/><path d="M6 -13q3 -3 6 -1" stroke-width="1.6" fill="none"/>',
+  npp:'<path d="M-11 9q3 -7 0 -16h10q-3 9 0 16Z"/><path d="M2 9q3 -6 0 -13h9q-3 7 0 13Z"/><circle cx="-6" cy="-11" r="2" fill="none" stroke-width="1.4"/>',
+  sub:'<path d="M2 -12L-7 2h6L-3 12L8 -2H2Z"/>'
+});
+AIRS.bmb='<path class="bd" d="M14 0L4 -4L-10 -16L-14 -16L-8 -4L-13 -3L-14 0L-13 3L-8 4L-14 16L-10 16L4 4Z"/>';
+const FIC=k=>U[k].d==='f';
+function counter(u){
+  if(FIC(u.k))return`<g transform="scale(.86)"><rect class="bd" x="-16" y="-12" width="32" height="24" rx="3" fill="${u.s==='B'?'#21477f':'#8a2a22'}" stroke="#000000b0" stroke-width="1.3"/><g transform="translate(0,-1) scale(.75)" fill="#fff" stroke="#fff">${ICON[u.k]}</g><rect x="-14" y="8" width="28" height="2.6" rx="1.3" fill="#00000080"/><rect class="hp" x="-14" y="8" width="28" height="2.6" rx="1.3" fill="#fff"/></g>`;
+  return`<rect class="rvb" x="-20" y="-14" width="40" height="28" rx="6" fill="none" stroke="#fff" stroke-width="1.6" stroke-dasharray="3 2.5"/><rect class="bd" x="-17" y="-11" width="34" height="22" rx="4" fill="${colr(u.s)}" stroke="#000000a0" stroke-width="1.3"/><rect x="-15.5" y="-9.6" width="31" height="3.5" rx="1.7" fill="#ffffff30"/><text class="uid" x="-14.5" y="0.5">${u.id}</text><g transform="translate(9.5,-1.5) scale(.58)" fill="#fff" stroke="#fff">${ICON[u.k]||''}</g><rect x="-14" y="5" width="28" height="3" rx="1.5" fill="#00000070"/><rect class="hp" x="-14" y="5" width="28" height="3" rx="1.5" fill="#fff"/>${EMIT.has(u.k)?'<g class="emi" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"><path d="M17.5 -15a5 5 0 0 1 0 7M21 -18.5a10 10 0 0 1 0 14"/></g>':''}`;
+}
+function sprite(u){
+  return`<g class="sz"><g transform="scale(${u.s==='B'?1:-1},1)" fill="${colr(u.s)}" stroke="#fff" stroke-width="1.4" stroke-linejoin="round">${AIRS[u.k]||AIRS.ftr}</g><text class="aid" x="0" y="-16">${u.id}</text><rect x="-10" y="15" width="20" height="3" rx="1.5" fill="#00000090"/><rect class="hp" x="-10" y="15" width="20" height="3" rx="1.5" fill="#fff"/></g>`;
+}
+function viewSide(){
+  if(hum)return hum.s;
+  if(ctl.B==='human')return'B';if(ctl.R==='human')return'R';
+  return view==='all'?null:view;
+}
+function drawOverlay(){
+  const vs=viewSide(),v=vs&&vision(vs);let h='';
+  const lbl=(x,y,t,s)=>`<text class="rl rg ${s}" x="${x.toFixed(1)}" y="${Math.max(10,y).toFixed(1)}">${esc(t)}</text>`;
+  const ring=(x,y,r,c,extra)=>`<circle class="rg" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}" ${extra} stroke="${c}"/>`;
+  for(const u of state.units){
+    if(u.hp<=0||u.ld||u.cr)continue;
+    const own=!vs||u.s===vs;if(!own&&!sees(vs,u))continue;
+    const known=own||idd(vs,u),tag=known?u.id:u.sig,x=X(u.i),y=Y(u.i)+(air(u)?-13:5),c=colr(u.s),jm=jammed(u);
+    if(u.k==='rdr'&&u.em){const r=(jm?3:RDR_RAD)*HD+S*.4;h+=ring(x,y,r,c,'fill="none" stroke-opacity=".6" stroke-width="1.4" stroke-dasharray="7 6"')+lbl(x,y-r+11,`${tag} 레이더${jm?'(재밍)':''}`,u.s)}
+    if(u.k==='aew'&&u.em){const r=(jm?4:AEW_RAD)*HD+S*.4;h+=ring(x,y,r,c,'fill="none" stroke-opacity=".5" stroke-width="1.3" stroke-dasharray="2 5"')+lbl(x,y+r-5,`${tag} 조기경보${jm?'(재밍)':''}`,u.s)}
+    const samLike=u.k==='sam'||(u.k==='dcy'&&!(vs&&u.s!==vs&&known));
+    if(samLike){const r=3*HD+S*.4;
+      if(u.em){const lt=!known?`${u.sig} 방공 신호`:u.k==='dcy'?`${u.id} 기만 신호`:`${u.id} 방공`;h+=ring(x,y,r,c,`fill="${c}" fill-opacity="${u.k==='dcy'&&known?'.03':'.08'}" stroke-opacity=".75" stroke-width="1.6"${u.k==='dcy'&&known?' stroke-dasharray="6 4"':''}`)+lbl(x,y-r+11,lt,u.s)}
+      else if(own&&u.k==='sam')h+=ring(x,y,r,c,'fill="none" stroke-opacity=".5" stroke-width="1.4" stroke-dasharray="2 4"')+lbl(x,y-r+11,`${u.id} 방공(무방사)`,u.s)}
+    if(u.k==='abm'&&own){const r=ICP.ABR*HD+S*.4;h+=ring(x,y,r,c,'fill="none" stroke-opacity=".45" stroke-width="1.3" stroke-dasharray="10 4 2 4"')+lbl(x,y+r-5,`${u.id} 미사일 요격`,u.s)}
+    if(u.k==='ddg'&&u.em){const r=engR({k:'ftr',i:u.i})*HD+S*.4;h+=ring(x,y,r,c,`fill="${c}" fill-opacity=".06" stroke-opacity=".7" stroke-width="1.4" stroke-dasharray="8 3"`)+lbl(x,y-r+11,`${tag} 함대공`,u.s)}
+    if(u.k==='jam'&&u.em){const r=JAM_R*HD+S*.4;h+=ring(x,y,r,c,`fill="url(#h${u.s})" stroke-opacity=".7" stroke-width="1.4" stroke-dasharray="3 3"`)+lbl(x,y+r-5,`${tag} 재밍`,u.s)}
+    if(u.k==='cp'&&own&&vs){const r=CP_R*HD+S*.4;h+=ring(x,y,r,c,'fill="none" stroke-opacity=".45" stroke-width="1.2" stroke-dasharray="1.5 4"')+lbl(x,y+r-5,`${u.id} 지휘`,u.s)}
+    if(u.k==='sub'&&own&&(insp===u.id||hum&&hum.sel===u.id)){const r=SUB_R*HD+S*.4;h+=ring(x,y,r,c,'fill="none" stroke-opacity=".6" stroke-width="1.4" stroke-dasharray="4 4"')+lbl(x,y+r-5,`${U[u.k].n} 송전 반경`,u.s)}
+  }
+  for(const c of state.cities){
+    const x=X(c.i),y=Y(c.i),col=c.o?colr(c.o):'#77786a';
+    h+=`<polygon points="${pts(c.i,S-2.6)}" fill="none" stroke="${col}" stroke-width="${c.hq?4.5:c.kind==='town'?1.8:3}"/><text class="cn" x="${x}" y="${(y+S*.8).toFixed(1)}">${esc(c.n)}${c.dmg>.05?` ${Math.round((1-c.dmg)*100)}%`:''}</text>`;
+  }
+  for(const m of state.mines){
+    if(vs&&m.s!==vs&&!m.kn[vs])continue;
+    const x=X(m.i)+13,y=Y(m.i)-14;
+    h+=`<g transform="translate(${x.toFixed(1)},${y.toFixed(1)})"><path d="M0 -6L6 0L0 6L-6 0Z" fill="${colr(m.s)}" stroke="#000" stroke-width="1.2"/><text class="mine" y="2.5">지</text></g>`;
+  }
+  if(v)for(let i=0;i<N;i++)if(!v.has(i))h+=`<polygon class="fog" points="${pts(i)}"/>`;
+  if(vs){
+    const fc=colr(foe(vs));
+    for(const g of ghosts(vs))h+=`<g transform="translate(${X(g.i).toFixed(1)},${(Y(g.i)+(g.a?-13:5)).toFixed(1)})"><rect x="-17" y="-11" width="34" height="22" rx="5" fill="#00000030" stroke="${fc}" stroke-width="2" stroke-dasharray="4 3"/><text class="uid gt" x="0" y="3">${esc(g.sig||g.id)}?</text></g>`;
+    for(const e of visE(vs))if(!air(e)&&!idd(vs,e))h+=`<g transform="translate(${X(e.i).toFixed(1)},${(Y(e.i)+5).toFixed(1)})"><rect x="-17" y="-11" width="34" height="22" rx="5" fill="${fc}" fill-opacity=".45" stroke="#fff" stroke-width="1.6" stroke-dasharray="4 2.5"/><text class="uid gt" x="-3" y="3">${esc(e.sig)}</text><g fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round"><path d="M11 -4a4 4 0 0 1 0 6M14 -7a8 8 0 0 1 0 12"/></g></g>`;
+  }
+  if(hum&&hum.sel){
+    const u=byId(hum.sel);
+    if(u&&u.hp>0&&!isFac(u)){
+      if(hum.mode){for(const j of engOpts(u,hum.mode))h+=`<polygon class="ea" points="${pts(j,S-4)}"/>`}
+      else{
+        if(isA(u)){const rem=u.ld&&(u.mt||abase(u.s)<0||!oilOk(u))?0:mvOf(u)-u.mp;if(rem>0)for(let j=0;j<N;j++)if(j!==u.i&&dist(u.i,j)<=rem)h+=`<polygon class="mv" points="${pts(j,S-4)}"/>`}
+        else if(!u.mv)for(const j of reach(u).D)h+=`<polygon class="mv" points="${pts(j,S-4)}"/>`;
+        for(const e of visE(u.s))if(atkKind(u,e))h+=`<circle class="tg" cx="${X(e.i).toFixed(1)}" cy="${(Y(e.i)+(air(e)?-13:isFac(e)?-12:5)).toFixed(1)}" r="21"/>`;
+      }
+    }
+  }
+  const sh=hum?hum.sel:insp;if(sh){const u=byId(sh);if(u&&u.hp>0)h+=`<polygon class="pl" points="${pts(u.i,S-1.5)}"/>`}
+  $('lo').innerHTML=h;
+}
+const SLOT=[[-15,-15],[-5,-19],[5,-19],[15,-15],[-21,-6],[21,-6],[0,-11],[-10,-8]];
+const PSLOT=[[-14,-14],[14,-14],[-20,2],[20,2],[-11,17],[11,17],[0,-21]];
+function drawUnits(){
+  const vs=viewSide(),L=$('lu'),li={},pi={B:0,R:0};
+  $('map').classList.toggle('instant',speed==='max');
+  for(const u of state.units){
+    let g=document.getElementById('u-'+u.id);
+    if(g&&g.dataset.k!==u.k){g.remove();g=null}
+    if(!g){g=document.createElementNS(NS,'g');g.id='u-'+u.id;g.dataset.k=u.k;g.innerHTML=isA(u)?sprite(u):counter(u);if(FIC(u.k))L.insertBefore(g,L.firstChild);else L.appendChild(g)}
+    let x=X(u.i),y=Y(u.i);let sc=1;
+    if(isA(u)){if(u.ld){const k=u.s+u.i;li[k]=li[k]||0;const o=SLOT[li[k]++%SLOT.length];x+=o[0];y+=o[1]}else y-=13}
+    else if(FIC(u.k))y-=13;
+    else if(isN(u)&&u.hp>0&&cityAt(u.i)?.port){const o=PSLOT[pi[u.s]++%PSLOT.length];x+=o[0];y+=o[1];sc=.62}else y+=6;
+    const show=u.hp>0&&!u.cr&&(!vs||u.s===vs||(sees(vs,u)&&idd(vs,u)));
+    g.style.transform=`translate(${x.toFixed(1)}px,${y.toFixed(1)}px)${sc<1?` scale(${sc})`:''}`;
+    g.style.opacity=show?1:0;
+    const hp=g.querySelector('.hp');if(hp)hp.setAttribute('width',((isA(u)?20:28)*Math.max(0,u.hp)/U[u.k].hp).toFixed(1));
+    g.classList.toggle('ld',!!u.ld);
+    g.classList.toggle('sel',!!(hum&&hum.sel===u.id||insp===u.id));
+    const em=g.querySelector('.emi');if(em)em.style.display=u.em?'':'none';
+    const rv=g.querySelector('.rvb');if(rv)rv.style.display=u.rv&&!u.em?'':'none';
+  }
+}
+function fx(r){
+  if(!r||r.pol||r.u==='생산')return Promise.resolve();
+  const ms=SPD[speed];
+  if(!ms)return Promise.resolve();
+  const vs=viewSide(),L=$('lf');
+  const add=html=>{const g=document.createElementNS(NS,'g');g.innerHTML=html;L.appendChild(g);setTimeout(()=>g.remove(),1450)};
+  const ln=(x1,y1,x2,y2,s,cl='')=>`<line class="shot ${cl}" x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${s==='B'?'#9cc2ff':'#ffb0a6'}"/>`;
+  const pop=(x,y,t,k='')=>`<text class="pop ${k}" x="${x.toFixed(1)}" y="${y.toFixed(1)}">${t}</text>`;
+  const boom=(x,y)=>`<g transform="translate(${x.toFixed(1)},${y.toFixed(1)})"><circle class="boom" r="16" fill="#ffb347" fill-opacity=".8"/></g>`;
+  for(const sh of r.shots||[]){const z=byId(sh.z);if(!z)continue;const x2=X(sh.ai),y2=Y(sh.ai)-13;add(ln(X(sh.zi),Y(sh.zi)+(sh.ty==='a2a'?-13:5),x2,y2,z.s,sh.ty==='aaa'?'':'msl')+pop(x2,y2-4,sh.hit?(sh.kill?'격추':`-${sh.d}`):'회피',sh.kill?'k':'')+(sh.kill?boom(x2,y2):''))}
+  if(r.at){
+    const a=byId(r.u),e=state.units.find(x=>x.id===r.at.t||x.sig===r.at.t);
+    if(a&&e){
+      const yy=u=>Y(u.i)+(air(u)||(isA(u)&&!u.ld&&u.hp<=0)?-13:isFac(u)?-13:6);
+      const ay=yy(a),ey=yy(e);
+      const show=!vs||a.s===vs||(a.hp>0&&sees(vs,a));
+      if(show)add(ln(X(a.i),ay,X(e.i),ey,a.s,['sead','sam','air','msl','kami','rkt','cm','ssm','atgm','fpv'].includes(r.at.kind)?'msl':''));
+      add(pop(X(e.i),ey-4,r.at.icp?'요격됨':(r.at.kind==='sam'||r.at.kind==='aaa')&&!r.at.hit?'회피':`-${r.at.d}`)+(r.at.kill?pop(X(e.i),ey+14,'격파','k')+boom(X(e.i),ey):''));
+      if(r.at.r&&show)add(pop(X(a.i),ay-4,`-${r.at.r}`));
+    }
+  }
+  return wait(ms);
+}
+
+/* ---------- toasts & tooltip ---------- */
+function toast(t,s=''){const d=document.createElement('div');d.className='toast '+s;d.textContent=t;$('toasts').prepend(d);while($('toasts').children.length>6)$('toasts').lastChild.remove();setTimeout(()=>{d.classList.add('out');setTimeout(()=>d.remove(),600)},4200)}
+const TOK=/점령|상실|제재|봉쇄|붕괴|전력 부족|완공|기반시설|사이버|취소|방사능|유류 부족|반전/;
+function toastTurn(e){
+  const vs=viewSide();let n=0;
+  for(const r of e.res){if(n>=5)break;if(r.pol&&TOK.test(r.pol)&&(!vs||r.s===vs||/점령|기반시설|방사능|붕괴/.test(r.pol))){toast(r.pol,r.s);n++}}
+  for(const r of e.res){if(n>=6)break;if(r.at&&r.at.kill){const e2=state.units.find(x=>x.id===r.at.t);if(e2&&(isFac(e2)||PRIO[e2.k]>=7)&&(!vs||r.s===vs||e2.s===vs)){toast(`${U[e2.k].n} ${e2.id} 격파 (${KIND[r.at.kind]||''})`,r.s);n++}}}
+}
+function hexTip(i,ev){
+  const tip=$('tip'),vs=viewSide(),t=state.m[i],c=cityAt(i);
+  const us=state.units.filter(x=>x.hp>0&&!x.cr&&x.i===i&&(!vs||x.s===vs||sees(vs,x)));
+  let h=`<b>${lab(i)} · ${T[t].n}${c?` · ${esc(c.n)}`:''}</b><span>방어 ×${T[t].d}${c?` · 인구 ${c.pop} · 산업 ${c.ind}${c.o?` · ${SN[c.o]}`:' · 중립'}`:''}</span>`;
+  for(const u of us){const kn=!vs||u.s===vs||idd(vs,u);h+=`<span><i class="sd ${u.s}"></i>${kn?`${u.id} ${U[u.k].n} ${u.hp}/${U[u.k].hp}`:`${u.sig} 미확인 신호`}</span>`}
+  tip.innerHTML=h;tip.hidden=false;
+  const b=$('map').parentElement.getBoundingClientRect();let x=ev.clientX-b.left+14,y=ev.clientY-b.top+14;if(x>b.width-290)x-=300;if(y>b.height-120)y-=130;tip.style.left=x+'px';tip.style.top=y+'px';
+}
+
+/* ---------- panels ---------- */
+function itemHtml(r){
+  if(r.pol)return`<li class="pol"><i class="sd ${r.s}"></i>${esc(r.pol)}</li>`;
+  if(r.u==='생산')return`<li><i class="sd ${r.s||''}"></i><b>생산</b> ${esc(r.act||'')}${r.err?` <em>${esc(r.err)}</em>`:''}</li>`;
+  let t=r.s?`<i class="sd ${r.s}"></i>`:'';t+=`<b>${esc(r.u)}</b> ${r.k?U[r.k].n:''} `;
+  if(r.em)t+=`[${esc(r.em)}] `;
+  if(r.mv)t+=`${r.mv} `;
+  if(r.act)t+=`· ${esc(r.act)} `;
+  if(r.at)t+=(r.at.kind==='sam'||r.at.kind==='aaa')?`→ ${esc(r.at.t)} ${KIND[r.at.kind]} ${r.at.hit?(r.at.kill?'격추':'명중 '+r.at.d):'빗나감'}`:r.at.icp?`→ ${esc(r.at.t)} ${KIND[r.at.kind]} · ${esc(r.at.ex)}`:`→ ${esc(r.at.t)} ${KIND[r.at.kind]} ${r.at.d} 피해${r.at.r?` / 반격 ${r.at.r}`:''}${r.at.kill?' · 격파'+esc(r.at.rev||''):''}${r.at.lost?' · 아군 손실':''}${r.at.ex?' · '+esc(r.at.ex):''}${r.at.kind==='kami'?' · 자폭':''}`;
+  if(r.after)t+=` · 이탈 ${r.after}`;
+  for(const sh of r.shots||[])t+=` · 적 ${sh.ty==='sam'?'방공포':sh.ty==='aaa'?'대공포':'전투기'} ${esc(sh.z)} ${sh.ty==='aaa'?'사격':sh.ty==='a2a'&&sh.why?'공중전':'요격'} ${sh.hit?(sh.kill?'→ 격추당함':'→ 피격 '+sh.d):sh.cd?`→ 역으로 ${esc(sh.z)}에 ${sh.cd} 피해${sh.ck?'(격추)':''}`:'→ 회피'}`;
+  if(!r.mv&&!r.at&&!r.em&&!r.after&&!r.act&&!r.note&&!r.err)t+='대기';
+  if(r.note)t+=` · ${esc(r.note)}`;
+  if(r.err)t+=` <em>${esc(r.err)}</em>`;
+  if(r.why)t+=`<span>${esc(r.why)}</span>`;
+  return`<li>${t}</li>`;
+}
+function planHtml(r){
+  let t=`<b>${esc(r.u)}</b> ${r.k?U[r.k].n:''} `;
+  if(r.em)t+=`[${esc(r.em)}] `;
+  if(r.mv)t+=`이동 ${r.mv.split('→')[1]||r.mv} `;
+  if(r.act)t+=`· ${esc(String(r.act).split(' (')[0])} `;
+  if(r.at)t+=`· ${KIND[r.at.kind]||'공격'} → ${esc(r.at.t)} `;
+  if(r.after)t+=`· 이탈 ${r.after.split('→')[1]||r.after}`;
+  if(!r.mv&&!r.at&&!r.em&&!r.after&&!r.act)t+='대기';
+  if(r.err)t+=` <em>${esc(r.err)}</em>`;
+  if(r.why)t+=`<span>${esc(r.why)}</span>`;
+  return`<li>${t}</li>`;
+}
+function renderLog(){
+  if(!state.log.length){$('log').innerHTML=`<p class="mut">${hum?'부대를 눌러 명령한다. 다 정했으면 명령 확정(Enter).':'재생을 누르면 양 진영이 같은 상황을 보고 동시에 명령하고, 이동 → 작업 → 생산 → 사격 순서로 함께 실행한다.'}</p>`;return}
+  const vs=viewSide();
+  $('log').innerHTML=state.log.slice(0,12).map((e,k)=>{
+    if(!e.sides)return'';
+    const done=e.res.length||k>0;
+    const sd=['B','R'].map(s=>{const d=e.sides[s];if(!d)return'';const hide=vs&&vs!==s&&!done;return`<details class="ps ${s}"${k===0&&!done&&!hide?' open':''}><summary><i class="d"></i>${SN[s]} 명령 · ${esc(AN(d.c))} · ${d.items.length}건</summary>${d.assess&&!hide?`<p class="as">${esc(d.assess)}</p>`:''}${d.plan&&!hide?`<p class="pl">의도: ${esc(d.plan)}</p>`:''}${hide?'<p class="pl">결과 공개 전까지 비공개</p>':`<ol>${d.items.map(planHtml).join('')}</ol>`}</details>`}).join('');
+    const res=e.res.filter(r=>!vs||!r.s||r.s===vs||r.at||r.pol&&TOK.test(r.pol));
+    return`<article class="le"><header>턴 ${e.t} · ${e.res.length?'동시 실행 결과':hum?'명령 입력 중':'판단 중'}</header>${sd}${e.err?`<p class="er">${esc(e.err)}</p>`:''}${res.length?`<details class="ps"${k===0?' open':''}><summary>결과 ${res.length}건</summary><ol class="rs">${res.map(itemHtml).join('')}</ol></details>`:''}</article>`;
+  }).join('');
+}
+function renderScore(){
+  for(const s of['B','R']){
+    const own=alive(s).filter(u=>!isFac(u));
+    $('vp'+s).textContent=state.vp[s];
+    $('ct'+s).textContent=AN(ctl[s]);
+    $('st'+s).textContent=`지상 ${own.filter(isG).length} · 항공 ${own.filter(isA).length} · 해상 ${own.filter(isN).length} · 시설 ${alive(s).filter(isFac).length} · 도시 ${state.cities.filter(c=>c.o===s).length}`;
+  }
+  const tot=state.vp.B+state.vp.R;
+  $('vbB').style.width=tot?(state.vp.B/tot*100)+'%':'50%';$('vbR').style.width=tot?(state.vp.R/tot*100)+'%':'50%';
+  $('tk').innerHTML=Array.from({length:MAXT},(_,k)=>`<i class="${k+1<state.turn?'on':k+1===state.turn?'now':''}"></i>`).join('');
+}
+function chips(s,mini){
+  const e=state.eco[s],pr=Math.round(e.pr*100),c=(cls,lab,val,sub)=>`<div class="chip ${cls}"><span>${lab}</span><b>${val}</b>${sub&&!mini?`<small>${sub}</small>`:''}</div>`;
+  const dot=mini?`<div class="chip"><span><i class="sd ${s}"></i>${SN[s]}</span></div>`:'';
+  return dot+c(e.m<0?'bad':'', '자금',e.m,`+${e.inc} / 유지 -${e.upk}`)+
+    c(e.oil<15?'bad':e.oil<35?'warn':'','유류',Math.round(e.oil),`+${e.oi||0} / -${e.ouL||0}${e.blk?' · 봉쇄':''}`)+
+    c(pr<60?'bad':pr<90?'warn':'','전력',pr+'%',`${e.pw}/${e.pd}${e.cy>0?' · 사이버 교란':''}`)+
+    c(e.sup<25?'bad':e.sup<45?'warn':'','지지도',Math.round(e.sup),e.sup<25?'반전 시위':e.sup<45?'정치적 압박':'')+
+    c(e.intl<20?'bad':e.intl<40?'warn':'','국제 여론',Math.round(e.intl),pm(s)>1?`수입가 ×${pm(s)}`:'');
+}
+function renderHud(){
+  const vs=viewSide();
+  $('turnTag').textContent=state.over?'종료':`턴 ${state.turn}/${MAXT}`;
+  const ph=$('phase');ph.textContent=state.over?(state.over.w==='D'?'무승부':SN[state.over.w]+' 승리'):hum?`${SN[hum.s]} 명령 입력`:busy?'동시 실행 중':mode==='watch'?(running?'관전 중':'일시정지'):'대기';
+  ph.classList.toggle('live',!!hum);
+  $('res').innerHTML=mode==='menu'?'':vs?chips(vs):chips('B',1)+chips('R',1);
+  $('endt').hidden=!hum;$('prodBtn').hidden=!hum;
+  $('spec').hidden=mode!=='watch';
+  $('go').textContent=running?'일시정지':'재생';$('go').disabled=!!state.over;
+  $('step').disabled=busy||!!state.over;
+  $('spd').value=speed;$('vw').value=view;
+}
+const renderCtl=renderHud;
+function ucardHtml(u){
+  const vs=viewSide(),own=!vs||u.s===vs,st=[];const w=x=>`<span class="w">${x}</span>`;
+  if(isA(u))st.push(u.ld?(u.mt===1?'정비 대기':u.mt===2?'재무장 중':'착륙'):`공중 · 연료 ${u.fu}/${fuelMax(u)}`);
+  if(isA(u))st.push(`이동 ${Math.max(0,mvOf(u)-u.mp)}`);
+  if(OIL[u.k])st.push(`유류 ${OIL[u.k]}/${isA(u)?'출격':'이동'}`);
+  if(u.mz)for(const t in u.mz)st.push(`${MU[t].n} ${u.mz[t]}/${MAG[u.k][t]}`);
+  if(isF(u))st.push(loTxt(u.st));if(u.nl)st.push('다음 '+loTxt(u.nl));
+  if(['sam','shd','abm','ddg','ffg'].includes(u.k))st.push(`이번 턴 사격 ${u.sh}`);
+  if(EMIT.has(u.k))st.push(u.em?(u.k==='jam'?'재밍 중':'방사 중'):'무방사');
+  if(u.k==='eng')st.push(`지뢰 ${u.mn}`);if(u.k==='wing')st.push(`정비 부품 ${u.pt}/8`);if(u.k==='mnt')st.push(`적재 ${u.cg}/3`);if(u.k==='tnk')st.push(`급유 ${u.gs}`);
+  if(u.car)st.push(`탑재 ${u.car}`);if(u.k==='site')st.push(`${U[u.bt].n} ${u.bl}턴 남음`);
+  if(isFac(u)){st.push(grid(u.s,u.i)?'송전 연결':'송전 끊김');if(PF.G&&LINES[u.k])st.push(`생산 라인 ${LINES[u.k]} · 대기 ${state.q[u.s].filter(q=>q.f===u.id).length}`);if(PWD[u.k])st.push(`전력 ${PWD[u.k]}`)}
+  const warn=[];if(!isA(u)&&!isN(u)&&!isFac(u)&&!inCmd(u))warn.push('지휘 이탈');if(!isA(u)&&!isN(u)&&!isFac(u)&&!inSup(u))warn.push('보급 끊김');if(jammed(u))warn.push('재밍당함');if(u.rv&&!u.em)warn.push('위치 노출');if(OIL[u.k]&&!oilOk(u))warn.push('유류 부족');
+  let ab='';
+  if(hum&&own&&u.s===hum.s&&u.hp>0){
+    if(EMIT.has(u.k))ab+=`<button data-c="em">${u.em?(u.k==='jam'?'재밍 끄기':'방사 끄기'):(u.k==='jam'?'재밍 켜기':'방사 켜기')}</button>`;
+    if(isA(u)&&!u.ld&&abase(u.s)>=0&&mvOf(u)-u.mp>0)ab+=`<button data-c="rtb">기지 귀환</button>`;
+    if(isF(u)&&u.ld&&(u.mt||!u.mv))ab+=Object.keys(loOf(u)).map(k=>`<button data-l="${k}" title="${loTxt(loOf(u)[k])}"${u.nl&&u.nl.join()===loOf(u)[k].join()?' class="on"':''}>${LON[k]}</button>`).join('');
+    if(engCan(u))ab+=Object.keys(ENGA).filter(ty=>engOpts(u,ty).length).map(ty=>`<button data-a="${ty}"${hum.mode===ty?' class="on"':''}>${ENGA[ty]}${BUILD[ty]?` ${BUILD[ty].c}`:''}</button>`).join('');
+  }
+  const hint=hum&&u.s===hum.s?(hum.mode?`노란 칸을 눌러 ${ENGA[hum.mode]}`:isFac(u)?'고정 시설: 옮길 수 없다. 공병이 복구한다.':'흰 칸 = 이동, 점선 원 = 공격 가능. 같은 칸을 다시 누르면 다른 부대.'):'';
+  return`<h4><i class="sd ${u.s}"></i>${u.id} ${U[u.k].n}<small>${lab(u.i)} ${T[state.m[u.i]].n} · 공 ${U[u.k].atk} 방 ${U[u.k].def}</small></h4><div class="hpb"><i style="width:${u.hp/U[u.k].hp*100}%;background:${u.hp/U[u.k].hp<.35?'var(--bad)':u.hp/U[u.k].hp<.7?'#e9b04f':'var(--ok)'}"></i></div><div class="st"><span>HP ${u.hp}/${U[u.k].hp}</span>${st.map(x=>`<span>${x}</span>`).join('')}${warn.map(w).join('')}</div>${ab?`<div class="ab">${ab}</div>`:''}${hint?`<p>${hint}</p>`:''}`;
+}
+function renderCard(){
+  const id=hum?hum.sel:insp,u=id&&byId(id),el=$('ucard');
+  const vs=viewSide();
+  if(!u||u.hp<=0||vs&&u.s!==vs&&!(sees(vs,u)&&idd(vs,u))){el.hidden=true;return}
+  el.hidden=false;el.innerHTML=ucardHtml(u);
+}
+function unitLine(u,vs){
+  const known=!vs||u.s===vs||(sees(vs,u)&&idd(vs,u)),g=vs&&u.s!==vs?state.seen[vs][u.id]:null;
+  if(u.hp<=0)return`<li class="x">${u.id} ${U[u.k].n}</li>`;
+  if(!known)return`<li>${u.id} ${U[u.k].n} <span>${g&&!g.sig?`턴${g.t} @${lab(g.i)} 목격`:'미확인'}</span></li>`;
+  const st=[`${u.hp}/${U[u.k].hp}`];
+  if(isA(u))st.push(u.ld?'착륙':`공중 연료 ${u.fu}`);
+  if(EMIT.has(u.k))st.push(u.em?(u.k==='jam'?'재밍':'방사'):'무방사');
+  if(u.mz)for(const t in u.mz)st.push(`${MU[t].n} ${u.mz[t]}`);
+  if(isF(u))st.push(loTxt(u.st));
+  if(u.k==='lst')st.push(u.car?`탑재 ${u.car}`:'빈 배');if(u.cr)st.push(`${u.cr} 탑재 중`);
+  if(u.k==='site')st.push(`${U[u.bt].n} ${u.bl}턴`);
+  if(isFac(u)&&!grid(u.s,u.i)&&u.k!=='sub')st.push('송전 끊김');
+  if(u.rv&&!u.em)st.push('노출');
+  if(jammed(u))st.push('재밍당함');
+  if(isG(u)&&!inCmd(u))st.push('지휘 이탈');
+  if(isG(u)&&!inSup(u))st.push('보급 끊김');
+  return`<li>${u.id} ${U[u.k].n} <span>${st.join(' · ')}</span></li>`;
+}
+
+function renderRoster(){
+  const vs=viewSide();
+  const grp=[['지상',u=>isG(u)],['항공',isA],['해상',isN],['시설',isFac]];
+  $('ros').innerHTML=['B','R'].map(s=>`<div><h4 class="${s}">${SN[s]}</h4>${grp.map(([n,f])=>{const us=state.units.filter(u=>u.s===s&&f(u)&&(u.hp>0||!isFac(u)));return us.length?`<h5>${n} ${us.filter(u=>u.hp>0).length}</h5><ul>${us.map(u=>unitLine(u,vs).replace('<li',`<li data-u="${u.id}"`)).join('')}</ul>`:''}).join('')}</div>`).join('');
+}
+function renderEco(){
+  const vs=viewSide(),bar=(v,c)=>`<div class="ebar"><i style="width:${Math.max(0,Math.min(100,v))}%;background:${c}"></i></div>`;
+  const sides=vs?[vs]:['B','R'];
+  $('eco').innerHTML=`<div class="ecs" style="grid-template-columns:repeat(${sides.length},1fr)">${sides.map(s=>{const e=state.eco[s],bd=[],need=muNeed(s);
+    if(e.sup<25)bd.push('반전 시위: 수입 -30%, 생산 효율 -25%');else if(e.sup<40)bd.push('반전 여론: 수입 -15%');if(e.intl<20)bd.push('전면 제재: 원유 금수');else if(e.intl<40)bd.push('제재: 첨단 장비 금지');if(pm(s)>1)bd.push(`수입 물가 ×${pm(s)}`);if(e.m<0)bd.push('재정 적자');if(e.blk)bd.push('해상 봉쇄');if(e.pr<.8)bd.push('정전');if(e.cy>0)bd.push('사이버 공격');
+    const fs=state.units.filter(u=>u.s===s&&isFac(u)).sort((a,b)=>a.k<b.k?-1:1);
+    return`<div class="${s}"><h5>${SN[s]}</h5>
+    <div class="row"><span>자금</span><b>${e.m} (+${e.inc} / -${e.upk})</b></div>
+    <div class="row"><span>유류</span><b>${Math.round(e.oil)} (+${e.oi||0} / -${e.ouL||0})</b></div>
+    <div class="row"><span>전력</span><b>${e.pw} / ${e.pd} (${Math.round(e.pr*100)}%)</b></div>${bar(e.pr*100,e.pr<.6?'#ff6b5a':e.pr<.9?'#e9b04f':'#ffd75e')}
+    <div class="row"><span>국내 지지도</span><b>${Math.round(e.sup)}</b></div>${bar(e.sup,e.sup<25?'#ff6b5a':e.sup<45?'#e9b04f':'#7fc47f')}
+    <div class="row"><span>국제 여론</span><b>${Math.round(e.intl)}</b></div>${bar(e.intl,e.intl<40?'#ff6b5a':'#8db6ff')}
+    <div class="row"><span>민간 피해 유발</span><b>${e.civ}</b></div>
+    ${bd.map(x=>`<span class="bdg">${x}</span>`).join('')}
+    <h6>기반시설</h6><ul class="fl">${fs.map(f=>`<li class="${f.hp<=0?'dn':''}">${U[f.k].n} <span>${f.hp<=0?'파괴':`${f.hp}/${U[f.k].hp}${grid(s,f.i)||f.k==='sub'?'':' · 송전 끊김'}`}</span></li>`).join('')}</ul>
+    <h6>탄약 재고 / 필요</h6><div class="mu">${Object.keys(MU).map(t=>`<span>${MU[t].n}</span><b class="${e.mu[t]<need[t]*.5?'lo':''}">${e.mu[t]} / ${Math.round(need[t])}</b>`).join('')}</div>
+    ${state.q[s].length?`<h6>생산 대기</h6><ul class="q">${state.q[s].map(q=>`<li>${nameX(q.k)} · ${Math.max(0,q.t).toFixed(1)}턴</li>`).join('')}</ul>`:''}</div>`}).join('')}</div>`;
+}
+function renderHist(){
+  const g=new Map();
+  for(const h of hist){const k=h.b+'|'+h.r;if(!g.has(k))g.set(k,{b:h.b,r:h.r,B:0,R:0,D:0,n:0});const x=g.get(k);x[h.w]=(x[h.w]||0)+1;x.n++}
+  const rec=hist.slice(-8).reverse().map(h=>`<li>${esc(AN(h.b))} vs ${esc(AN(h.r))} — ${h.w==='D'?'무승부':SN[h.w]+' 승'} · ${esc(h.how)}</li>`).join('');
+  $('hist').innerHTML=g.size?[...g.values()].map(x=>`<div class="mm"><div class="mt"><b style="color:#8db6ff">${esc(AN(x.b))}</b> vs <b style="color:#ff9d93">${esc(AN(x.r))}</b> <span class="n">· ${x.n}판</span></div><div class="sb"><i class="B" style="width:${x.B/x.n*100}%"></i><i class="D" style="width:${x.D/x.n*100}%"></i><i class="R" style="width:${x.R/x.n*100}%"></i></div><div class="ms"><span>청군 ${x.B}승</span><span>무 ${x.D}</span><span>홍군 ${x.R}승</span></div></div>`).join('')+`<ul class="rc">${rec}</ul>`:'<p class="mut">끝난 판이 아직 없다. 많은 판을 돌린 비교는 벤치마크 페이지에서 한다.</p>';
+}
+function renderBanner(){
+  const o=state.over;$('banner').hidden=!o;if(!o)return;
+  const hs=ctl.B==='human'?'B':ctl.R==='human'?'R':null;
+  $('bw').textContent=o.w==='D'?'무승부':hs?(o.w===hs?'승리':'패배'):`${SN[o.w]} 승리`;
+  $('bw').style.color=o.w==='D'?'var(--ink)':o.w==='B'?'#8db6ff':'#ff9d93';
+  const dB=state.units.filter(u=>u.s==='B'&&u.hp<=0).length,dR=state.units.filter(u=>u.s==='R'&&u.hp<=0).length;
+  $('bh').textContent=`${o.how}${o.how.includes('승점')?'':` · 승점 ${state.vp.B} : ${state.vp.R}`} · 손실 청 ${dB} / 홍 ${dR}`;
+}
+function renderAll(){
+  if(!state)return;
+  if(state.mapv!==drawnV)drawTerrain();
+  $('map').classList.toggle('nolbl',!lyLbl);$('map').classList.toggle('norng',!lyRng);
+  drawTerritory();drawOverlay();drawUnits();renderHud();renderScore();renderCard();
+  const tab=document.querySelector('.tabs button.on')?.dataset.tab;
+  if(tab==='ops')renderLog();else if(tab==='eco')renderEco();else if(tab==='units')renderRoster();
+  renderBanner();
+}
+
+/* ---------- production modal ---------- */
+const PTABS=[['G','지상'],['A','항공'],['S','해상'],['M','탄약'],['X','기타']];
+const PDESC={oil:`원유 ${OILIMP.n} 도입, 1턴. 항구 필요, 봉쇄·전면 제재 시 불가`,cyb:'적 전력망 교란 시도(성공 55%: 2턴간 발전 -40%). 30%는 발각돼 국제 여론 -3'};
+function openProd(){if(!hum)return;$('prod').hidden=false;renderProd()}
+function closeProd(){$('prod').hidden=true}
+function renderProd(){
+  if($('prod').hidden||!hum)return;const s=hum.s,e=state.eco[s];
+  $('prodMoney').textContent=`자금 ${e.m}${pm(s)>1?` · 수입 물가 ×${pm(s)}`:''}`;
+  $('prodTabs').innerHTML=PTABS.map(([k,n])=>`<button data-pt="${k}"${prodTab===k?' class="on"':''}>${n}</button>`).join('');
+  let ks=[];
+  if(prodTab==='G')ks=BUYG;else if(prodTab==='A')ks=BUYA;else if(prodTab==='S')ks=BUYN;else if(prodTab==='M')ks=[...Object.keys(MU).map(t=>'mu:'+t)];else ks=['oil','cyb'];
+  const need=muNeed(s);
+  $('prodList').innerHTML=ks.map(k=>{const er=canBuy(s,k),pr=priceX(s,k),f=factoryFor(s,k),mu=k.startsWith('mu:')?k.slice(3):null;
+    const where=k==='oil'||k==='cyb'?'':PROD[k]==='P'||!mu&&!PROD[k]?'도시 징집':f?`${U[f.k].n} ${f.id} · 대기 ${state.q[s].filter(q=>q.f===f.id).length}`:'공장 없음';
+    const sub=mu?`재고 ${e.mu[mu]} · 필요 ${Math.round(need[mu])}`:k==='oil'?`재고 ${Math.round(e.oil)}`:k==='cyb'?'':`${U[k].d==='a'?'항공':U[k].d==='n'?'해상':'지상'} · 공${U[k].atk} 방${U[k].def} 이동${U[k].mv}${MAG[k]?' · '+Object.entries(MAG[k]).map(([t,n])=>MU[t].n+n).join(' '):''}`;
+    return`<button class="pi" data-b="${k}"${er?` disabled title="${esc(er)}"`:''}><b>${esc(nameX(k))}</b><span><span class="pr">${pr}</span> · ${k==='cyb'?'즉시':(mu||k==='oil'?1:BT(k))+'턴'}${where?' · '+esc(where):''}</span><span class="ct2">${esc(sub)}</span>${PDESC[k]?`<span>${PDESC[k]}</span>`:''}${er?`<em>${esc(er)}</em>`:''}</button>`}).join('');
+  $('prodNote').textContent='장비는 해당 공장에서만 만든다. 공장이 송전망(변전소 6칸)에 연결돼야 하고, 전력이 모자라면 생산이 느려진다. 탄약은 처음 재고만 있고 쓰면 사야 한다. 이번 턴에 주문하면 판단 단계에서 함께 처리된다.';
+}
+
+/* ---------- rules ---------- */
+function renderRules(){
+  const NOTE={inf:'휴대용 대공, 도시 방어',arm:'숲·도시 공격 약화',ifv:'기동 부대, 기갑에 ×1.2',atg:'거리 1~2 대전차 미사일, 차량 ×1.8',fpv:'거리 1~3 드론 공격, 재밍·대공포 근처면 50% 무력화',eng:'지뢰, 건설, 시설 복구',spg:'거리 2~4 포격',mlrs:'거리 3~7 정밀 로켓, 요격 확률 ×0.7',msl:'거리 3~8 탄도미사일',cdm:'거리 2~7 대함',sam:'요격 3(저공 2)',shd:'광학 2, 드론 방어',abm:'미사일 요격 반경 5',rdr:'항공 탐지 7, 대포병',jam:'재밍 반경 3',dcy:'방공 신호 흉내',cp:'지휘 반경 5',sup:'보급 반경 2',mnt:'정비 부품 운반',sof:'은밀, 시설 사보타주',abn:'공수 강하',mar:'상륙',ftr:'무장 4',ftrH:'무장 6, 공중전 +1',ftrS:'무장 2, 탐지 절반, 공중전 +2',eww:'공중 재밍',bmb:'거리 5 순항미사일 발사',hel:'저공, 대전차',lm:'저공 자폭',uav:'시야 4',aew:'탐지 9',tnk:'반경 2 급유',trn:'공수부대 수송',ddg:'함대공·대함·대잠',ffg:'근접 방공·대잠',ssk:'어뢰, 은밀',usv:'자폭',lst:'상륙',fG:'지상 장비 생산 라인 2',fA:'항공기 생산 라인 1',fS:'함정 생산 라인 1',fM:'탄약·자폭드론 라인 3',ref:`유류 +8/턴`,pwr:'전력 8, 유류 1.5/턴',npp:'전력 14, 타격 시 국제 여론 급락',sub:`반경 ${SUB_R} 송전`};
+  const rows=Object.keys(U).filter(k=>k!=='site'&&k!=='wing'&&k!=='dep').map(k=>{const u=U[k];return`<tr><td>${u.n}</td><td>${u.atk||'-'}</td><td>${u.def}</td><td>${u.mv}</td><td>${u.hp}</td><td>${COST[k]||'-'}</td><td>${PROD[k]?{P:'도시',G:'지상장비 공장',A:'항공기 공장',S:'조선소',M:'탄약 공장'}[PROD[k]]:FAC.has(k)?'공병 건설':'-'}</td><td>${MAG[k]?Object.entries(MAG[k]).map(([t,n])=>MU[t].n+' '+n).join(', '):'-'}</td><td>${OIL[k]||'-'}</td><td>${NOTE[k]||''}</td></tr>`}).join('');
+  $('rulesBody').innerHTML=`<h3>진행</h3><ul>
+<li>${MAXT}턴. 매 턴 양 진영이 같은 상황을 보고 동시에 명령한다. 서로의 명령은 모른다.</li>
+<li>실행 순서: 방사·무장 설정 → 항공 이동 → 지상·해상 이동 → 작업 → 생산 주문 → 사격 → 항공 귀환.</li>
+<li>이동은 양쪽이 한 칸씩 동시에 움직인다. 적 부대가 있는 칸이나 적이 같은 순간 들어오려는 칸에 닿으면 둘 다 멈추고 조우전을 치른다(양측 동시 피해 70%). 선공·후공 이점이 없다.</li>
+<li>사격도 동시다. 각 부대는 사격 단계 시작 때의 전력으로 쏘고, 같은 단계에서 격파돼도 계획한 사격은 한다. 표적이 움직였거나 격파됐으면 다른 표적을 찾는다.</li>
+<li>승리: 적 수도 점령, 적 기동 부대 전멸, 적 지지도 0(정부 붕괴). 아니면 ${MAXT}턴 뒤 승점(도시 1, 수도 2, 매 턴).</li>
+<li>영토 표시는 보기용이다. 아군 지상 부대·도시에 더 가까운 칸을 그쪽 영토로 칠한다. 이동 제한은 없다.</li></ul>
+<h3>경제·자원</h3><ul>
+<li>자금: 매 턴 기본 8 + 도시 산업×2×도시 기능 + 수도 4. 전력이 모자라면 최대 40% 감소. 유지비는 부대 가격의 3%.</li>
+<li>공장: 지상 장비는 지상장비 공장, 항공기는 항공기 공장(+비행장), 함정은 조선소(+항구), 탄약·자폭드론은 탄약 공장에서만 만든다. 보병·대전차팀·FPV팀·특수부대·공수·해병은 도시에서 징집한다. 공장은 라인 수만큼 동시에 만들고, 파괴되면 주문이 다른 공장으로 넘어가거나 50% 환불로 취소된다.</li>
+<li>탄약: 포탄·로켓·미사일·어뢰·드론은 국가 재고에서 나온다. 처음 재고만 주어지고 쓰면 탄약 공장에서 사야 한다. 부대는 보급 범위(도시 3칸·보급 트럭 2칸·보급기지 3칸)에서, 함정은 항구에서, 항공기는 비행장 정비 때 재고에서 탄을 채운다. 재고가 없으면 빈 채로 싸운다.</li>
+<li>유류: 정유소가 매 턴 8을 만든다(전력·피해에 비례). 항공기는 출격 때, 차량·함정은 이동할 때, 공중에 머물면 매 턴 절반, 화력발전소는 매 턴 1.5를 쓴다. 유류가 없으면 항공기는 이륙 못 하고 차량·함정은 못 움직이고 화력발전소는 멈춘다. 원유 수입은 항구가 있어야 하고 해상 봉쇄(적 수상함 3칸, 아군 수상함 없음)나 전면 제재 때 막힌다.</li>
+<li>전력: 화력발전소 8, 원자력발전소 14. 공장·정유소·도시가 전력을 쓴다. 발전소와 공장은 변전소 ${SUB_R}칸 안이어야 송전된다. 공급이 수요보다 적으면 생산이 느려지고 수입이 줄며, 80% 미만이면 정전 피해로 지지도가 떨어진다.</li>
+<li>건설: 공병이 인접 칸에 비행장·보급기지·공장·탄약 공장·정유소·발전소·변전소를 짓는다(자기 영역만). 시설은 옮길 수 없고 새로 짓기만 한다. 공병은 시설을 복구한다(4 지출, +4).</li>
+<li>시설은 항상 적에게 보인다. 미사일·로켓·폭격·특수부대로 칠 수 있고, 적 기동 부대가 들어오면 장악된다.</li></ul>
+<h3>정치</h3><ul>
+<li>국내 지지도: 유인 부대 손실, 도시 상실, 민간 피해, 적자, 정전, 장기전(10턴 이후)으로 떨어진다. 45 미만이면 정치적 압박으로 방어 AI가 공세로 바뀐다. 40 미만 수입 -15%, 25 미만 수입 -30%·생산 -25%. 0이면 정부 붕괴.</li>
+<li>국제 여론: 민간 피해, 적 도시 점령 유지, 민간 기반시설(발전소·변전소·정유소) 타격, 사이버 작전 발각으로 떨어진다. 원자력발전소 타격은 크게 떨어지고, 파괴하면 방사능 누출로 -25. 60 미만부터 수입 물가가 오른다(40 → ×1.4, 20 → ×1.8). 40 미만 제재(첨단 장비·요격·순항미사일 구매 금지), 20 미만 전면 제재(원유 금수).</li>
+<li>민간인: 도시·마을 칸의 표적을 치면 민간 피해가 난다. 도시 기능이 떨어지고 공격한 쪽 국제 여론, 피해 쪽 지지도가 떨어진다.</li></ul>
+<h3>부대·시설</h3><div class="scroll"><table><thead><tr><th>이름</th><th>공</th><th>방</th><th>이동</th><th>HP</th><th>가격</th><th>생산</th><th>탄약</th><th>유류</th><th>특징</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+
+/* ---------- menu ---------- */
+function openMenu(){$('menu').hidden=false;$('mResume').hidden=!state||!!state.over||mode==='menu'}
+function startGame(m,b,r,seed){
+  $('menu').hidden=true;mode=m;ctl={B:b,R:r};
+  document.querySelectorAll('.tabs button[data-tab]').forEach(x=>x.classList.toggle('on',x.dataset.tab==='ops'));document.querySelectorAll('.pane').forEach(p=>p.hidden=p.id!=='p-ops');
+  reset(seed);if(m==='watch'){running=false;renderAll()}
+}
+function initMenu(){
+  const opt=(sel,keys,v)=>{sel.innerHTML=keys.map(k=>`<option value="${k}">${esc(AN(k))}</option>`).join('');sel.value=v};
+  const ks=Object.keys(AGENTS);
+  opt($('mOpp'),ks,'ruleA');opt($('mB'),ks,'ruleD');opt($('mR'),ks,'ruleA');
+  $('mMap').onchange=()=>{$('mSeed').hidden=$('mMap').value!=='seed'};
+  const seed=()=>{const v=$('mMap').value;return v==='rnd'?1+Math.floor(Math.random()*99999):v==='seed'?Math.max(1,+$('mSeed').value||1):+v};
+  $('mPlay').onclick=()=>{const me=$('mSide').value,o=$('mOpp').value;startGame('play',me==='B'?'human':o,me==='R'?'human':o,seed())};
+  $('mWatch').onclick=()=>startGame('watch',$('mB').value,$('mR').value,seed());
+  $('mRules').onclick=()=>{renderRules();$('rules').hidden=false};
+  $('mResume').onclick=()=>{$('menu').hidden=true};
+}
+
+/* ---------- events ---------- */
+$('map').addEventListener('click',ev=>{const p=ev.target.closest('[data-i]');if(p)onHex(+p.dataset.i)});
+$('map').addEventListener('mousemove',ev=>{const p=ev.target.closest('[data-i]');if(p)hexTip(+p.dataset.i,ev);else $('tip').hidden=true});
+$('map').addEventListener('mouseleave',()=>{$('tip').hidden=true});
+$('go').onclick=()=>{if(running){running=false;renderHud();return}if(state.over)return;running=true;renderHud();loop()};
+$('step').onclick=()=>stepOnce();
+$('spd').onchange=ev=>{speed=ev.target.value;savePref();renderAll()};
+$('vw').onchange=ev=>{view=ev.target.value;savePref();renderAll()};
+$('endt').onclick=()=>endHuman();
+$('prodBtn').onclick=()=>openProd();
+$('prodX').onclick=()=>closeProd();
+$('prodTabs').addEventListener('click',ev=>{const b=ev.target.closest('[data-pt]');if(b){prodTab=b.dataset.pt;renderProd()}});
+$('prodList').addEventListener('click',ev=>{const b=ev.target.closest('[data-b]');if(b&&!b.disabled)humBuy(b.dataset.b)});
+$('menuBtn').onclick=()=>openMenu();
+$('rulesX').onclick=()=>{$('rules').hidden=true};
+$('b1').onclick=()=>reset(state.seed);
+$('b2').onclick=()=>reset(1+Math.floor(Math.random()*99999));
+$('b3').onclick=()=>openMenu();
+$('clr').onclick=()=>{if(!clrArm){clrArm=1;$('clr').textContent='한 번 더 누르면 삭제';setTimeout(()=>{clrArm=0;$('clr').textContent='전적 지우기'},3000);return}clrArm=0;hist=[];saveHist();renderHist();$('clr').textContent='전적 지우기'};
+document.querySelector('aside .tabs').addEventListener('click',ev=>{const b=ev.target.closest('[data-tab]');if(!b)return;document.querySelectorAll('aside .tabs button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.pane').forEach(p=>p.hidden=p.id!=='p-'+b.dataset.tab);if(b.dataset.tab==='hist')renderHist();renderAll()});
+$('ros').addEventListener('click',ev=>{const li=ev.target.closest('[data-u]');if(!li)return;const u=byId(li.dataset.u);if(!u||u.hp<=0)return;if(hum&&u.s===hum.s){hum.sel=u.id;hum.mode=null}else insp=u.id;renderAll()});
+$('ucard').addEventListener('click',async ev=>{
+  if(!hum||act)return;const u=byId(hum.sel);if(!u)return;
+  const c=ev.target.closest('[data-c]'),l=ev.target.closest('[data-l]'),a=ev.target.closest('[data-a]');
+  if(c&&c.dataset.c==='em'){const r={u:u.id,k:u.k,why:''};setEm(u,!u.em,r);hum.e.items.push(r);renderAll()}
+  else if(c&&c.dataset.c==='rtb'){const m=moveA(u,abase(u.s,u.i));await doAct({u:u.id,k:u.k,mv:`${lab(m.from)}→${lab(m.to)}`,shots:m.shots,note:m.note,why:'기지 귀환'})}
+  else if(l){const r=setLoadout(u,loOf(u)[l.dataset.l]);hum.e.items.push({u:u.id,k:u.k,act:r.txt,err:r.err,why:''});renderAll()}
+  else if(a){hum.mode=hum.mode===a.dataset.a?null:a.dataset.a;renderAll()}
+});
+for(const[id,f]of[['lyTerr',v=>lyTerr=v],['lyRng',v=>lyRng=v],['lyLbl',v=>lyLbl=v]]){$(id).onchange=ev=>{f(ev.target.checked);savePref();renderAll()}}
+$('lyTerr').checked=lyTerr;$('lyRng').checked=lyRng;$('lyLbl').checked=lyLbl;
+document.addEventListener('keydown',ev=>{
+  if(ev.target.matches('input,select,textarea'))return;
+  if(ev.key==='Escape'){if(!$('prod').hidden)closeProd();else if(!$('rules').hidden)$('rules').hidden=true;else if(hum){hum.sel=null;hum.mode=null;renderAll()}else{insp=null;renderAll()}}
+  else if(ev.key==='Enter'&&hum&&$('prod').hidden){ev.preventDefault();endHuman()}
+  else if((ev.key==='p'||ev.key==='P'||ev.key==='ㅔ')&&hum){$('prod').hidden?openProd():closeProd()}
+  else if(ev.key===' '&&mode==='watch'){ev.preventDefault();$('go').click()}
+});
+
+initMenu();
+state=newGame(4127);updateSeen();initEco();drawTerrain();renderAll();

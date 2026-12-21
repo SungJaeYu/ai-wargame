@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI 합동전 워게임 · 벤치마크</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="css/game.css">
+<link rel="stylesheet" href="css/bench.css">
+</head>
+<body class="bench">
+<header class="hud">
+  <div class="brand"><b>워게임 벤치마크</b><span>에이전트 리그 · 강화학습 환경</span></div>
+  <div class="acts" style="margin-left:auto"><a class="lnk" href="index.html">← 플레이 화면</a></div>
+</header>
+
+<main class="bm">
+  <section class="card cfg">
+    <h2>리그 설정</h2>
+    <div class="fld"><span class="lb">참가 에이전트</span><div id="agList" class="ags"></div></div>
+    <div class="row">
+      <label class="fld"><span class="lb">대진당 경기 수 (진영 교대 포함)</span><input id="nG" type="number" min="1" max="200" value="6"></label>
+      <label class="fld"><span class="lb">시작 시드</span><input id="seed0" type="number" value="1"></label>
+      <label class="fld"><span class="lb">병렬 워커</span><input id="nW" type="number" min="1" max="16"></label>
+    </div>
+    <label class="chk"><input id="mirror" type="checkbox" checked> 같은 에이전트끼리 대전 포함</label>
+    <div class="row btns">
+      <button id="run" class="pri">리그 실행</button>
+      <button id="stop" disabled>중지</button>
+      <button id="csv" disabled>CSV 저장</button>
+      <button id="json" disabled>JSON 저장</button>
+    </div>
+    <div class="prog"><div id="bar"></div></div>
+    <p id="stat" class="mut">대기 중</p>
+  </section>
+
+  <section class="card pol">
+    <h2>사용자 정책 <small>JavaScript · 함수 본문</small></h2>
+    <p class="mut">본문은 <code>(obs, legal, api)</code>를 받아 명령 객체를 <code>return</code>한다. 작업자(Web Worker) 안에서만 실행된다.</p>
+    <div class="row"><label class="fld"><span class="lb">이름</span><input id="polName" value="myPolicy"></label>
+      <div class="row btns" style="align-self:end"><button id="polAdd">리그에 추가</button><button id="polEx">예시 불러오기</button></div></div>
+    <textarea id="polCode" spellcheck="false" rows="14"></textarea>
+    <p id="polMsg" class="mut"></p>
+  </section>
+
+  <section class="card wide">
+    <h2>순위 <small>Elo (K=24, 시작 1000) · 승점 승1 무0.5</small></h2>
+    <div class="tw"><table id="rank"><thead><tr><th>#</th><th>에이전트</th><th>Elo</th><th>경기</th><th>승</th><th>무</th><th>패</th><th>승률</th><th>청군 승률</th><th>홍군 승률</th><th>평균 턴</th><th>평균 지지도</th><th>평균 국제여론</th><th>평균 손실</th></tr></thead><tbody></tbody></table></div>
+  </section>
+
+  <section class="card wide">
+    <h2>대진표 <small>행 에이전트의 승률 (양 진영 합산)</small></h2>
+    <div class="tw"><table id="mx"></table></div>
+  </section>
+
+  <section class="card wide">
+    <h2>종결 방식</h2>
+    <div id="how" class="how"></div>
+  </section>
+
+  <section class="card wide">
+    <h2>최근 경기</h2>
+    <div class="tw"><table id="log"><thead><tr><th>시드</th><th>청군</th><th>홍군</th><th>승자</th><th>턴</th><th>VP 청/홍</th><th>지지도 청/홍</th><th>여론 청/홍</th><th>유류 청/홍</th><th>종결</th><th>ms</th></tr></thead><tbody></tbody></table></div>
+  </section>
+
+  <section class="card wide doc">
+    <h2>환경 API (Gym 형식)</h2>
+    <p>브라우저·Node 어디서나 <code>js/engine.js</code> + <code>js/agents.js</code>를 로드하면 전역 <code>WG</code>가 생긴다. 턴은 동시 진행(WEGO): 양측 명령을 모은 뒤 한 번에 판정한다.</p>
+<pre>const o = WG.reset(seed)          // {B: obs, R: obs}
+WG.legal('B')                     // {units:[{id,k,hex,moves:[hex],attacks:[{t,kind}],acts:[{ty,hexes}],loadouts?}], buy:[key]}
+const {obs, reward, done, info} = WG.step({B: ordersB, R: ordersR})
+WG.plan('ruleA','R').rec          // 내장 에이전트 명령
+WG.play('ruleA','ruleD',seed)     // 한 판 전체 → 요약</pre>
+    <h3>명령 형식</h3>
+<pre>{
+  "B4":  {"mv": 212},                        // 이동 목표 칸
+  "B9":  {"at": {"e": "R?3", "k": "fire"}},  // 공격 (e = legal의 t, k = kind)
+  "B12": {"act": {"ty": "mine", "h": 180}},  // 공병·수송 행동
+  "B20": {"em": 0},                          // 레이더·재머 방사 끄기/켜기
+  "B31": {"lo": "strike"},                   // 항공기 무장 변경(지상 대기 중)
+  "$buy": ["tnk", "mu:sh", "oil"]            // 구매: 유닛 키 · mu:탄약 · oil · cyb
+}</pre>
+    <h3>관측</h3>
+    <p><code>obs.own</code> 아군 전체(체력·탄창·연료), <code>obs.enemy</code> 탐지된 적만(식별 전에는 종류·체력 불명, 시설은 항상 보임), <code>obs.eco</code> 자금·유류·전력·탄약 비축·지지도·국제여론·가격배수, <code>obs.cities</code>, <code>obs.queue</code>.</p>
+    <h3>보상</h3>
+    <p>턴마다 (VP 차 + 상대 손실 − 아군 손실/10) 변화량 ÷ 100. 종료 시 승 +1, 패 −1, 무 0.</p>
+    <h3>Node / Python</h3>
+<pre>node tools/bench.js 20 ruleA,ruleD,greedy,random 1   # 헤드리스 리그
+node tools/env-server.js                             # stdin/stdout JSON 줄 프로토콜
+python3 python/wargame_env.py                        # Gym 스타일 래퍼 예시</pre>
+  </section>
+</main>
+<script src="js/bench.js"></script>
+</body>
+</html>

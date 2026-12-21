@@ -1,0 +1,118 @@
+/* Agents + Gym-style environment API. Shared by play page, benchmark page (Web Worker) and Node (tools/). */
+function planWith(s,fn){
+  const real=state;state=sandbox();bump();REC={};
+  let items=[];try{items=fn(s)||[]}finally{var rec=REC;REC=null;state=real;bump()}
+  return{rec,items};
+}
+function planRandom(s,rate=.7){
+  return planWith(s,()=>{
+    const items=[];
+    for(const u of shuf(alive(s).filter(x=>!isFac(x)))){
+      if(u.hp<=0||u.cr||state.over)continue;const out={u:u.id,k:u.k,why:'무작위'};
+      if(rnd()<rate){
+        if(isA(u)){if(!(u.ld&&u.mt)){const r=mvOf(u)-u.mp,h=[];for(let j=0;j<N;j++)if(dist(u.i,j)<=r)h.push(j);const d=h[Math.floor(rnd()*h.length)];const m=moveA(u,d);if(!m.blk)out.mv=`${lab(m.from)}→${lab(m.to)}`}}
+        else if(!u.mv){const R=reach(u),D=[...R.D];if(D.length){const m=moveG(u,D[Math.floor(rnd()*D.length)],R);out.mv=`${lab(m.from)}→${lab(m.to)}`}}
+      }
+      if(u.hp>0&&!state.over){const ts=visE(s).filter(e=>atkKind(u,e));if(ts.length){const e=ts[Math.floor(rnd()*ts.length)];out.at={t:tid(s,e),...fight(u,e,atkKind(u,e))}}}
+      items.push(out);
+    }
+    const ks=[...BUYG,...BUYA,...BUYN].filter(k=>!canBuy(s,k));if(ks.length&&rnd()<.6){const k=ks[Math.floor(rnd()*ks.length)];buy(s,k);items.push({u:'생산',k:null,act:nameX(k),why:''})}
+    return items;
+  });
+}
+function planGreedy(s){
+  /* one-step greedy: every unit takes its best immediate shot from where it stands, otherwise holds. Buys like the defensive rule AI. */
+  return planWith(s,()=>{
+    const items=[];
+    for(const u of ruleOrder(s)){
+      if(u.hp<=0||u.cr||state.over)continue;const out={u:u.id,k:u.k,why:'즉시 최선 사격'};
+      let best=null;for(const e of visE(s)){const k=atkKind(u,e);if(!k)continue;const x=resolve(u,pv(s,e),k);const v=x.d*2+PRIO[e.k]+(x.d>=e.hp?8:0)-x.r;if(!best||v>best.v)best={e,k,v}}
+      if(best&&best.v>0)out.at={t:tid(s,best.e),...fight(u,best.e,best.k)};
+      else if(!isA(u)&&!isFac(u)&&MAN.has(u.k)){const d=decideG(u,'A');if(d.h!==u.i){const m=moveG(u,d.h,d.R);out.mv=`${lab(m.from)}→${lab(m.to)}`}}
+      items.push(out);
+    }
+    const b=aiBuy(s,'D');if(b.length)items.push({u:'생산',k:null,act:b.join(', '),why:''});
+    return items;
+  });
+}
+const AGENTS={
+  ruleA:{n:'규칙 AI · 공세',d:'공세형 가중치 규칙 AI',plan:s=>planAI(s,'A')},
+  ruleD:{n:'규칙 AI · 방어',d:'방어형 가중치 규칙 AI(지지도 45 미만이면 공세 전환)',plan:s=>planAI(s,'D')},
+  greedy:{n:'탐욕 AI',d:'제자리 최선 사격, 기동 부대만 전진',plan:s=>planGreedy(s)},
+  random:{n:'무작위',d:'무작위 이동·사격·구매 (하한선)',plan:s=>planRandom(s)}
+};
+
+/* ---------- environment ---------- */
+function obsOf(s){
+  const e=state.eco[s];
+  return{
+    turn:state.turn,maxTurn:MAXT,side:s,over:state.over,
+    eco:{money:e.m,income:e.inc,upkeep:e.upk,oil:e.oil,power:e.pw,powerDemand:e.pd,powerRatio:+e.pr.toFixed(2),support:+e.sup.toFixed(1),intl:+e.intl.toFixed(1),priceMult:pm(s),sanctioned:sanc(s),blockade:!!e.blk,munitions:{...e.mu}},
+    vp:{...state.vp},
+    own:alive(s).map(u=>({id:u.id,k:u.k,hex:u.i,hp:u.hp,maxHp:U[u.k].hp,landed:!!u.ld,maint:u.mt||0,fuel:u.fu,emit:!!u.em,mag:{...(u.mz||{})},stores:u.st?[...u.st]:null,moved:!!u.mv})),
+    enemy:visE(s).map(x=>({tag:tid(s,x),k:pk(s,x),hex:x.i,hp:idd(s,x)?x.hp:null,air:air(x),identified:idd(s,x)})),
+    cities:state.cities.map(c=>({hex:c.i,name:c.n,owner:c.o,kind:c.kind,hq:c.hq,dmg:+c.dmg.toFixed(2)})),
+    queue:state.q[s].map(q=>({k:q.k,left:q.t}))
+  };
+}
+function legalOf(s){
+  const units=[];
+  for(const u of alive(s)){
+    if(isFac(u)||u.k==='site'||u.k==='dep'||u.k==='wing')continue;
+    const o={id:u.id,k:u.k,hex:u.i,moves:[],attacks:[],acts:[]};
+    if(isA(u)){if(!(u.ld&&(u.mt||!oilOk(u)))){const r=mvOf(u)-u.mp;for(let j=0;j<N;j++)if(j!==u.i&&dist(u.i,j)<=r)o.moves.push(j)}}
+    else o.moves=[...reach(u).D];
+    for(const e of visE(s)){const k=atkKind(u,e);if(k)o.attacks.push({t:tid(s,e),kind:k})}
+    if(engCan(u))for(const ty of Object.keys(ENGA)){const hs=engOpts(u,ty);if(hs.length)o.acts.push({ty,hexes:hs})}
+    if(EMIT.has(u.k))o.emit=true;
+    if(isF(u)&&u.ld)o.loadouts=Object.keys(loOf(u));
+    units.push(o);
+  }
+  const buy=[...BUYG,...BUYA,...BUYN,...Object.keys(MU).map(t=>'mu:'+t),'oil','cyb'].filter(k=>!canBuy(s,k));
+  return{units,buy};
+}
+function sanitize(rec,s){
+  const o={},ok=h=>Number.isInteger(h)&&h>=0&&h<N;
+  if(!rec||typeof rec!=='object')return o;
+  for(const id in rec){
+    if(id==='$buy'){if(Array.isArray(rec.$buy))o.$buy=rec.$buy.filter(k=>typeof k==='string').slice(0,12);continue}
+    const u=byId(id),x=rec[id];if(!u||u.s!==s||!x||typeof x!=='object')continue;const y={};
+    if(ok(x.mv))y.mv=x.mv;if(ok(x.after))y.after=x.after;
+    if(x.at&&typeof x.at.e==='string')y.at={e:x.at.e,k:String(x.at.k||'')};
+    if(x.act&&ENGA[x.act.ty]&&ok(x.act.h))y.act={ty:x.act.ty,h:x.act.h};
+    if(x.em===0||x.em===1||x.em===true||x.em===false)y.em=x.em?1:0;
+    if(typeof x.lo==='string')y.lo=x.lo;if(typeof x.nl==='string')y.nl=x.nl;
+    o[id]=y;
+  }
+  return o;
+}
+function policyAgent(name,fn){
+  AGENTS[name]={n:name,d:'사용자 정책',plan:s=>{let r={};try{r=fn(obsOf(s),legalOf(s),{N,W,H,dist,lab,MU,U})||{}}catch(e){r={}}return{rec:sanitize(r,s),items:[]}}};
+}
+function scoreOf(s){const o=foe(s),e=state.eco;return state.vp[s]-state.vp[o]+(e[o].lost-e[s].lost)/10}
+const WG={
+  agents:AGENTS,
+  reset(seed=1){state=newGame(seed);updateSeen();initEco();return{B:obsOf('B'),R:obsOf('R')}},
+  obs:s=>obsOf(s),
+  legal:s=>legalOf(s),
+  plan:(agent,s)=>AGENTS[agent].plan(s),
+  step(orders){
+    const before={B:scoreOf('B'),R:scoreOf('R')};
+    state.ev={B:[],R:[]};state.pev=[];const res=[];
+    for(const r of resolveGen({B:sanitize(orders.B,'B'),R:sanitize(orders.R,'R')}))res.push(r);
+    const pol=state.pev;state.pev=[];endTurn();pol.push(...state.pev);state.pev=[];
+    const done=!!state.over,rw={};
+    for(const s of['B','R']){rw[s]=(scoreOf(s)-before[s])/100;if(done)rw[s]+=state.over.w===s?1:state.over.w==='D'?0:-1}
+    return{obs:{B:obsOf('B'),R:obsOf('R')},reward:rw,done,info:{over:state.over,events:res,politics:pol}};
+  },
+  summary(){
+    const o={turns:state.turn,winner:state.over?state.over.w:null,how:state.over?state.over.how:'',vp:{...state.vp},side:{}};
+    for(const s of['B','R']){const e=state.eco[s],al=alive(s).filter(u=>!isFac(u));o.side[s]={lost:e.lost,support:Math.round(e.sup),intl:Math.round(e.intl),civ:e.civ,money:e.m,oil:Math.round(e.oil),power:+e.pr.toFixed(2),units:al.length,facilities:alive(s).filter(isFac).length,cities:state.cities.filter(c=>c.o===s).length}}
+    return o;
+  },
+  play(a,b,seed,maxT=MAXT){
+    state=newGame(seed);updateSeen();initEco();let g=0;
+    while(!state.over&&g++<maxT+2){const P={B:AGENTS[a].plan('B').rec,R:AGENTS[b].plan('R').rec};this.step(P)}
+    return this.summary();
+  }
+};
