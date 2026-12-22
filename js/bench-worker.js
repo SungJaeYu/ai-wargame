@@ -1,5 +1,5 @@
 /* 벤치마크 워커: 엔진을 독립 실행. 메시지 {type:'init',custom:[{name,code}]} / {type:'job',id,a,b,seed} */
-importScripts('engine.js','agents.js');
+importScripts('engine.js','maps.js','agents.js');
 self.onmessage=ev=>{
   const m=ev.data;
   if(m.type==='init'){
@@ -13,8 +13,8 @@ self.onmessage=ev=>{
     const t0=performance.now();
     try{
       if(!AGENTS[m.a]||!AGENTS[m.b])throw new Error('알 수 없는 에이전트');
-      const r=WG.play(m.a,m.b,m.seed);
-      postMessage({type:'done',id:m.id,a:m.a,b:m.b,seed:m.seed,r,ms:performance.now()-t0});
+      const r=WG.play(m.a,m.b,m.seed,undefined,m.map);
+      postMessage({type:'done',id:m.id,a:m.a,b:m.b,seed:m.seed,map:r.map,r,ms:performance.now()-t0});
     }catch(e){postMessage({type:'done',id:m.id,a:m.a,b:m.b,seed:m.seed,err:String(e&&e.message||e),ms:performance.now()-t0})}
   }
 };

@@ -5,8 +5,9 @@ const RG={spg:[1,4]/*155mm 24~40km*/,mlrs:[2,8]/*GMLRS·천무 15~80km*/,msl:[3,
   sam:8,samLow:3/*지대공 100~150km, 저공은 수평선 제한*/,a2a:6/*공대공 60km+*/,sead:6/*대레이더 50~150km*/,strike:3/*활강·정밀유도폭탄 20~100km*/,asm:6/*공대함*/,hel:2/*JAGM·스파이크 NLOS 16~30km*/};
 const ICP={abm:.7,sam:.6,ffg:.4,shd:.3,max:3,ABR:8};
 const SAM_RAD=10,RDR_RAD=15,RDR_CB=6,JAM_R=3,AEW_RAD=25,CP_R=5,HQ_R=3,SUP_R=2,CITY_SUP=3;
-const T={p:{n:'평지',c:1,d:1},f:{n:'숲',c:2,d:1.35},h:{n:'언덕',c:2,d:1.5},c:{n:'도시',c:1,d:1.6},w:{n:'강',c:99,d:1},b:{n:'다리',c:1,d:.85},a:{n:'비행장',c:1,d:1.2},v:{n:'마을',c:1,d:1.3},i:{n:'산업지구',c:1,d:1.3},s:{n:'바다',c:99,d:1}};
-const FILL={p:'#c3c08f',f:'#6b8851',h:'#b09767',c:'#d8d2bf',w:'#4f88aa',b:'#4f88aa',a:'#a9a797',v:'#cfc6a8',i:'#b7b2a2',s:'#2f6688'};
+const T={p:{n:'평지',c:1,d:1},f:{n:'숲',c:2,d:1.35},h:{n:'언덕',c:2,d:1.5},c:{n:'도시',c:1,d:1.6},w:{n:'강',c:99,d:1},b:{n:'다리',c:1,d:.85},a:{n:'비행장',c:1,d:1.2},v:{n:'마을',c:1,d:1.3},i:{n:'산업지구',c:1,d:1.3},s:{n:'바다',c:99,d:1},
+  m:{n:'산지',c:3,d:1.9},d:{n:'사구',c:2,d:1.1},u:{n:'시가지',c:1,d:1.5},k:{n:'습지',c:2,d:.95},e:{n:'결빙 수면',c:2,d:.75}};
+const FILL={p:'#c3c08f',f:'#6b8851',h:'#b09767',c:'#d8d2bf',w:'#4f88aa',b:'#4f88aa',a:'#a9a797',v:'#cfc6a8',i:'#b7b2a2',s:'#2f6688',m:'#8d8478',d:'#dcc08a',u:'#b5ada0',k:'#8f9a6a',e:'#c9dde6'};
 const U={
   inf:{n:'보병',d:'g',atk:4,def:5,mv:3,vis:2,hp:10},
   arm:{n:'기갑',d:'g',atk:7,def:4,mv:5,vis:2,hp:10},
@@ -145,7 +146,8 @@ let REC=null;const ord=id=>REC[id]??={};
 const memo=f=>{let v=-1,c={};return s=>{if(v!==ver){v=ver;c={}}return s in c?c[s]:(c[s]=f(s))}};
 
 /* ---------- map & state ---------- */
-function genMap(seed){
+function genMap(seed,mt){
+  if(mt&&mt!=='coast')return genBiome(seed,mt);
   const r=mkRng(seed),m=Array(N).fill('p'),id=(c,y)=>y*W+c,M=W-1,HQ=(LH-1)/2;
   const blob=(t,n,len,c0)=>{for(let k=0;k<n;k++){let i=id(c0+Math.floor(r()*(MID-1-c0)),Math.floor(r()*LH));for(let s=0;s<len;s++){if(i%W<MID&&(i/W|0)<LH-1)m[i]=t;const nb=NB0[i];i=nb[Math.floor(r()*nb.length)]}}};
   blob('f',13,7,0);blob('h',7,3,1);
@@ -173,19 +175,19 @@ function genMap(seed){
   }
   tw.forEach((i,k)=>{const c=i%W,y=i/W|0;cities.push({i,o:'B',hq:null,n:`청군 ${TN[k]}마을`,kind:'town',pop:2,ind:1,dmg:0,port:0,home:'B'},{i:id(M-c,y),o:'R',hq:null,n:`홍군 ${TN[k]}마을`,kind:'town',pop:2,ind:1,dmg:0,port:0,home:'R'})});
   m[id(MID,HQ)]='c';cities.push({i:id(MID,HQ),o:null,hq:null,n:'중앙',kind:'city',pop:3,ind:1,dmg:0,port:0,home:null});
-  return{m,cities};
+  return{m,cities,ros:ROSTER,fac:FACR};
 }
-function newGame(seed){
-  const{m,cities}=genMap(seed),units=[],r=mkRng(seed^0x2c1b3c6d),used=new Set();
+function newGame(seed,mt0){
+  const mt=mapOf(seed,mt0),{m,cities,ros,fac}=genMap(seed,mt),units=[],r=mkRng(seed^0x2c1b3c6d),used=new Set();
   const sg=()=>{let n;do n=10+Math.floor(r()*90);while(used.has(n));used.add(n);return'S'+n};
-  ROSTER.forEach(([k,c,y],n)=>{for(const s of['B','R'])units.push(baseU(s+(n+1),s,k,y*W+(s==='B'?c:W-1-c),{sig:EMIT.has(k)?sg():'',pt:k==='wing'?4:0}))});
-  FACR.forEach(([k,c,y],n)=>{for(const s of['B','R'])units.push(baseU(s+'F'+(n+1),s,k,y*W+(s==='B'?c:W-1-c)))});
+  ros.forEach(([k,c,y],n)=>{for(const s of['B','R'])units.push(baseU(s+(n+1),s,k,y*W+(s==='B'?c:W-1-c),{sig:EMIT.has(k)?sg():'',pt:k==='wing'?4:0}))});
+  fac.forEach(([k,c,y],n)=>{for(const s of['B','R'])units.push(baseU(s+'F'+(n+1),s,k,y*W+(s==='B'?c:W-1-c)))});
   const fn={B:0,R:0};for(const u of units)if(isF(u)){const L=loOf(u);u.lo=[...(fn[u.s]++%2?(L.strike||L.sead):(L.cap||L.sead))];u.st=[...u.lo]}
   for(const u of units)if(isA(u))u.fu=fuelMax(u);
   for(const s of['B','R']){const l=units.find(u=>u.s===s&&u.k==='lst'),m=units.find(u=>u.s===s&&u.k==='mar');if(l&&m){l.car=m.id;m.cr=l.id}const t=units.find(u=>u.s===s&&u.k==='trn'),a=units.find(u=>u.s===s&&u.k==='abn');if(t&&a){t.car=a.id;a.cr=t.id}}
   bump();
   const first=mkRng(seed^0x5bd1e995)()<.5?'B':'R';
-  return{seed,m,cities,units,mines:[],fort:{},idf:{B:{},R:{}},mapv:0,turn:1,side:first,first,vp:{B:0,R:0},over:null,rs:Math.imul(seed,2654435761)|0,seen:{B:{},R:{}},ev:{B:[],R:[]},plan:{B:'',R:''},log:[],rec:0,eco:{B:{...ECO0,mu:{...MU0}},R:{...ECO0,mu:{...MU0}}},q:{B:[],R:[]},nid:{B:ROSTER.length,R:ROSTER.length},cown:Object.fromEntries(cities.map(c=>[c.i,c.o])),dead:{},pev:[]};
+  return{seed,map:mt,m,cities,units,mines:[],fort:{},idf:{B:{},R:{}},mapv:0,turn:1,side:first,first,vp:{B:0,R:0},over:null,rs:Math.imul(seed,2654435761)|0,seen:{B:{},R:{}},ev:{B:[],R:[]},plan:{B:'',R:''},log:[],rec:0,eco:{B:{...ECO0,mu:{...MU0}},R:{...ECO0,mu:{...MU0}}},q:{B:[],R:[]},nid:{B:ROSTER.length,R:ROSTER.length},cown:Object.fromEntries(cities.map(c=>[c.i,c.o])),dead:{},pev:[]};
 }
 function initEco(){for(const s of['B','R'])power(s,1)}
 function rnd(){state.rs=state.rs+0x6D2B79F5|0;let a=state.rs,t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}
@@ -206,11 +208,13 @@ const low=u=>LOW.has(u.k);
 const alive=s=>state.units.filter(u=>u.hp>0&&u.s===s&&!u.cr);
 const isG=u=>U[u.k].d==='g';
 const isN=u=>U[u.k].d==='n';
+const isSea=()=>!!MAPS[state.map||'coast'].sea;
+const hubOf=s=>{const c=state.cities.find(c=>(c.port||c.rail)&&c.o===s);return c?c.i:-1}; // 원유가 들어오는 곳: 항구 또는 철도 거점
 const portOf=s=>{const c=state.cities.find(c=>c.port&&c.o===s);return c?c.i:-1};
 const byId=id=>state.units.find(u=>u.id===id);
 const cityAt=i=>state.cities.find(c=>c.i===i);
 const base=s=>state.cities.find(c=>c.hq===s).i;
-const cost=(k,t)=>t==='w'||t==='s'?99:k==='arm'&&t==='f'?3:T[t].c;
+const cost=(k,t)=>t==='w'||t==='s'?99:k==='arm'&&t==='f'?3:t==='m'?(VEH.has(k)?99:3):VEH.has(k)&&t==='k'?3:VEH.has(k)&&t==='u'?2:T[t].c; // 차량은 산을 못 넘고 습지·시가지에서 느리다
 const str=x=>.4+.6*x.hp/U[x.k].hp;
 const wingOf=s=>state.units.find(u=>u.hp>0&&u.s===s&&u.k==='wing');
 const wings=s=>state.units.filter(u=>u.hp>0&&u.s===s&&u.k==='wing');
@@ -226,10 +230,11 @@ const SLOW=new Set(['lm','uav']); // 느린 무인기: 방공 교전 구역에 �
 const loTxt=a=>{const c={};for(const x of a||[])c[x]=(c[x]||0)+1;return Object.entries(c).map(([k,n])=>STO[k]+n).join('·')||'무장 없음'};
 const friendAir=(u,h)=>!isAB(u.s,h)&&state.units.some(x=>x!==u&&x.hp>0&&x.s===u.s&&air(x)&&x.i===h);
 const sideOf=i=>i%W<MID?'B':i%W>MID?'R':null;
-const masked=i=>state.m[i]==='f'||state.m[i]==='h';
+const MSK=new Set(['f','h','m','u']),HID=new Set(['f','u']),NOGO=new Set(['w','s','m']),NOBLD=new Set(['m','k','e','u']);
+const masked=i=>MSK.has(state.m[i]);
 const engR=a=>low(a)?RG.samLow:RG.sam;
 const shdR=a=>low(a)&&masked(a.i)?1:2;
-const crossings=()=>{const o=[];for(let r=0;r<H;r++){const j=r*W+MID;if(state.m[j]!=='w')o.push(j)}return o};
+const crossings=()=>{const o=[];for(let r=0;r<H;r++){const j=r*W+MID;if(!NOGO.has(state.m[j]))o.push(j)}return o};
 
 /* ---------- sensing & identification ---------- */
 const isJ=j=>j.hp>0&&j.em&&(j.k==='jam'||j.k==='eww'&&!j.ld);
@@ -237,7 +242,7 @@ const jamSet=memo(s=>{const js=state.units.filter(j=>isJ(j)&&j.s!==s),o=new Set(
 const jammed=u=>!u.ld&&jamSet(u.s).has(u.id);
 const jamCov=memo(s=>{const v=new Set();for(const j of state.units)if(isJ(j)&&j.s!==s)for(const h of within(j.i,JAM_R))v.add(h);return v});
 const jamAt=(s,h)=>jamCov(s).has(h);
-const ev=u=>jammed(u)?1:U[u.k].vis+(!isA(u)&&state.m[u.i]==='h'?1:0);
+const ev=u=>jammed(u)?1:U[u.k].vis+(!isA(u)&&(state.m[u.i]==='h'||state.m[u.i]==='m')?1:0);
 const vision=memo(s=>{const v=new Set();for(const u of alive(s)){if(u.ld)continue;for(const j of within(u.i,ev(u)))v.add(j)}for(const c of state.cities)if(c.o===s){v.add(c.i);NB[c.i].forEach(j=>v.add(j))}return v});
 function radR(u,lw){
   if(!u.em||u.ld||u.hp<=0)return 0;const jm=jammed(u);
@@ -258,7 +263,7 @@ function airSeen(s,a){
 }
 function eyes(s,e){
   if(!vision(s).has(e.i))return false;
-  if(state.m[e.i]!=='f')return true;
+  if(!HID.has(state.m[e.i]))return true;
   return alive(s).some(u=>!u.ld&&(u.k==='uav'?dist(u.i,e.i)<=2:!isA(u)&&dist(u.i,e.i)<=1));
 }
 function surfR(u){if(!u.em||u.ld||u.hp<=0)return 0;const jm=jammed(u);return u.k==='rdr'?(jm?3:RDR_RAD):u.k==='ddg'?(jm?3:6):u.k==='aew'?(jm?4:12):0}
@@ -294,7 +299,7 @@ function updateSeen(){
         sn[e.id]={i:e.i,hp:k?e.hp:null,k:k?e.k:pk(s,e),sig:k?'':e.sig,t:state.turn,now:1,a:air(e)?1:0};
       }else if(sn[e.id])sn[e.id].now=0;
     }
-    for(const id in sn){const e=byId(id),g=sn[id];if(!e||e.hp<=0){delete sn[id];continue}if(g.now)continue;if(g.a?state.turn-g.t>=2:(v.has(g.i)&&state.m[g.i]!=='f'))delete sn[id]}
+    for(const id in sn){const e=byId(id),g=sn[id];if(!e||e.hp<=0){delete sn[id];continue}if(g.now)continue;if(g.a?state.turn-g.t>=2:(v.has(g.i)&&!HID.has(state.m[g.i])))delete sn[id]}
   }
   for(const mi of state.mines){const o=foe(mi.s);if(!mi.kn[o]&&state.units.some(x=>x.hp>0&&x.s===o&&x.k==='eng'&&dist(x.i,mi.i)<=1)){mi.kn[o]=1;ch=1;state.ev[o].push(`턴${state.turn} 공병이 적 지뢰 발견 @${lab(mi.i)}`)}}
   if(ch)bump();
@@ -513,7 +518,7 @@ function resolve(a,e,kind,ai=a.i,rf=1,rr=1){
   const tm=state.m[e.i],dU=e.ld?2:U[e.k].def,se=str(e);
   let A=(kind==='ngf'?5:kind==='asw'?7:kind==='ssm'?8:kind==='raid'?(MAN.has(e.k)?3:8):U[a.k].atk)*str(a),sup=0;
   if(isG(a)&&!supAt(a.s,ai))A*=.7;
-  if(kind==='melee'){if(a.k==='arm'&&(tm==='f'||tm==='c'))A*=.75;sup=state.units.filter(x=>x.hp>0&&x.s===a.s&&x!==a&&(x.k==='inf'||x.k==='arm')&&dist(x.i,e.i)===1).length;A*=1+Math.min(3,sup)*.15}
+  if(kind==='melee'){if(a.k==='arm'&&(tm==='f'||tm==='c'||tm==='u'))A*=.75;sup=state.units.filter(x=>x.hp>0&&x.s===a.s&&x!==a&&(x.k==='inf'||x.k==='arm')&&dist(x.i,e.i)===1).length;A*=1+Math.min(3,sup)*.15}
   if(a.k==='hel'&&e.k==='arm')A*=1.3;
   if(kind==='strike'&&isF(a)&&(a._sv!=null?a._sv:cntSt(a,'agm')>=2))A*=1.6; // 2발 동시 투하
   if((kind==='msl'||kind==='rkt')&&a._sv)A*=1.6;
@@ -613,9 +618,11 @@ function mkUnit(s,k,i,x={}){
   return u;
 }
 function newSig(){const used=new Set(state.units.map(u=>u.sig));let n;do n='S'+(10+Math.floor(rnd()*90));while(used.has(n)&&used.size<85);return n}
-const civExp=(kind,h)=>{const c=cityAt(h);return c&&CIVK[kind]&&state.m[h]!=='s'?c.pop*CIVK[kind]:0};
+/* 시가지는 붙어 있는 도시의 주거지로 본다(노출 절반) */
+const civC=h=>cityAt(h)||(state.m[h]==='u'?state.cities.find(c=>dist(c.i,h)<=2):null);
+const civExp=(kind,h)=>{const c=civC(h);return c&&CIVK[kind]&&state.m[h]!=='s'?c.pop*CIVK[kind]*(c.i===h?1:.5):0};
 function civPen(a,e,kind,sty){const fb=isFac(e)&&e.k!=='npp'?ap(sty).facW:0;const ip=INFP[e.k]?INFP[e.k]*ap(sty).civI*(state.eco[a.s].intl<45?2:1)+(e.k==='npp'?40:0):0;return ip-fb+civPen0(a,e,kind,sty)}
-function civPen0(a,e,kind,sty){const x=civExp(kind,e.i);if(!x)return 0;const ec=state.eco[a.s];return x*ap(sty).civA*(ec.intl<45?2:1)*(cityAt(e.i).kind==='city'?.7:1.3)}
+function civPen0(a,e,kind,sty){const x=civExp(kind,e.i);if(!x)return 0;const ec=state.eco[a.s];return x*ap(sty).civA*(ec.intl<45?2:1)*(civC(e.i).kind==='city'?.7:1.3)}
 function infraHit(a,e){
   const p=INFP[e.k];if(!p||!state.eco)return;const ec=state.eco[a.s],ev=state.eco[e.s];
   let dI=p,txt=`민간 기반시설 타격: ${U[e.k].n}`;
@@ -624,7 +631,7 @@ function infraHit(a,e){
   state.pev.push({s:a.s,pol:`${txt} · 국제 여론 -${dI}`});
 }
 function civHit(a,e,kind){
-  const c=cityAt(e.i),x=civExp(kind,e.i);if(!x||!state.eco)return;
+  const c=civC(e.i),x=civExp(kind,e.i);if(!x||!state.eco)return;
   const cas=Math.round(x*(.5+rnd()));if(cas<=0)return;
   const rear=c.kind!=='city',vic=c.home||e.s,ec=state.eco[a.s];
   c.dmg=Math.min(.8,c.dmg+cas*.03);
@@ -642,7 +649,9 @@ const priceM=(s,t)=>Math.round(MU[t].c*pm(s));
 const OILIMP={c:14,n:12},CYB={c:10};
 const priceX=(s,k)=>k.startsWith('mob:')?0:k==='oil'?Math.round(OILIMP.c*pm(s)):k==='cyb'?Math.round(CYB.c*pm(s)):k.startsWith('mu:')?priceM(s,k.slice(3)):priceU(s,k);
 const nameX=k=>k.startsWith('mob:')?MOB[+k.slice(4)].n:k==='oil'?'원유 수입':k==='cyb'?'사이버 작전':k.startsWith('mu:')?`${MU[k.slice(3)].n} ×${MU[k.slice(3)].b}`:U[k].n;
-function blockade(s){const p=portOf(s);if(p<0)return 1;const en=state.units.some(x=>x.hp>0&&x.s!==s&&(x.k==='ddg'||x.k==='ffg'||x.k==='ssk')&&dist(x.i,p)<=3),own=state.units.some(x=>x.hp>0&&x.s===s&&(x.k==='ddg'||x.k==='ffg')&&dist(x.i,p)<=3);return en&&!own?1:0}
+function blockade(s){
+  if(!isSea()){const h=hubOf(s);if(h<0)return 1;return cityAt(h).dmg>.6||state.units.some(x=>x.hp>0&&x.s!==s&&MAN.has(x.k)&&!x.cr&&dist(x.i,h)<=2)?1:0} // 내륙: 철도 거점이 부서지거나 적이 2칸 안
+  const p=portOf(s);if(p<0)return 1;const en=state.units.some(x=>x.hp>0&&x.s!==s&&(x.k==='ddg'||x.k==='ffg'||x.k==='ssk')&&dist(x.i,p)<=3),own=state.units.some(x=>x.hp>0&&x.s===s&&(x.k==='ddg'||x.k==='ffg')&&dist(x.i,p)<=3);return en&&!own?1:0}
 function factoryFor(s,k){
   if(k==='oil'||k==='cyb')return null;
   const ty=k.startsWith('mu:')?'M':PROD[k];if(!ty||ty==='P')return null;
@@ -653,12 +662,13 @@ function factoryFor(s,k){
 function pCity(s){const ehq=base(foe(s));return state.cities.filter(c=>c.o===s&&c.kind!=='town').sort((a,b)=>dist(a.i,ehq)-dist(b.i,ehq))[0]}
 function canBuy(s,k){
   const e=state.eco[s],pr=priceX(s,k);
-  if(k==='oil'){if(portOf(s)<0)return'항구 없음';if(e.blk)return'해상 봉쇄';if(e.intl<20)return'전면 제재: 원유 금수';}
+  if(k==='oil'){if(hubOf(s)<0)return isSea()?'항구 없음':'철도 거점 없음';if(e.blk)return isSea()?'해상 봉쇄':'철도 차단';if(e.intl<20)return'전면 제재: 원유 금수';}
   else if(k==='cyb'){if(state.cyU&&state.cyU[s]===state.turn)return'이번 턴 이미 실행';}
   else if(k.startsWith('mob:')){const x=+k.slice(4);if(!MOB[x])return'없는 동원 단계';if(x===(e.mob||0))return'현재 단계';return''}
   else if(k.startsWith('mu:')){const t=k.slice(3);if(!MU[t])return'없는 탄약';if(sanc(s)&&ADVM.has(t))return'국제 제재로 수입 부품 불가';if(!facs(s,'fM').length)return'탄약 공장 없음';}
   else{
     if(!COST[k]||!PROD[k])return'생산 불가';
+    if(!isSea()&&(PROD[k]==='S'||k==='cdm'))return'바다 없는 맵';
     if(sanc(s)&&ADV.has(k))return'국제 제재로 첨단 장비 수입 불가';
     if((MPC[k]||0)>(e.mp||0))return`병력 부족(${MPC[k]} 필요, ${Math.floor(e.mp||0)} 보유)`;
     const ty=PROD[k];
@@ -688,7 +698,7 @@ function buy(s,k){
   return{txt:`${nameX(k)} 주문 (${pr}${pm(s)>1?` · 제재 할증 ×${pm(s)}`:''} · ${t}턴${f?` · ${U[f.k].n} ${f.id}`:''})`};
 }
 function spawnAt(s,k,at){
-  const ok=h=>!['w','s'].includes(state.m[h])&&!state.units.some(x=>x.hp>0&&isG(x)&&!x.cr&&x.i===h);
+  const ok=h=>!NOGO.has(state.m[h])&&!state.units.some(x=>x.hp>0&&isG(x)&&!x.cr&&x.i===h);
   if(U[k].d==='a'){const w=abase(s,at);return w}
   if(U[k].d==='n'){return portOf(s)}
   if(ok(at))return at;for(const h of NB[at])if(ok(h))return h;for(const a of NB[at])for(const h of NB[a])if(ok(h))return h;return-1;
@@ -756,7 +766,7 @@ function economy(){
   for(const s of['B','R']){const e=state.eco[s];
     if(e.sup<40&&!e.wP){e.wP=1;state.pev.push({s,pol:'반전 여론 확산: 세수 감소'+(e.sup<25?', 생산 지연':'')})}else if(e.sup>=45)e.wP=0;
     if(e.intl<40&&!e.wS){e.wS=1;state.pev.push({s,pol:`국제 제재 발동: 수입 감소, 첨단 장비 구매 금지, 수입 물가 ×${pm(s)}`})}else if(e.intl>=45)e.wS=0;
-    if(e.blk&&!e.wB){e.wB=1;state.pev.push({s,pol:'해상 봉쇄: 원유 수입 차단'})}else if(!e.blk)e.wB=0;
+    if(e.blk&&!e.wB){e.wB=1;state.pev.push({s,pol:isSea()?'해상 봉쇄: 원유 수입 차단':'철도 차단: 원유 수입 차단'})}else if(!e.blk)e.wB=0;
     if(e.sup<=0&&!state.over)state.over={w:foe(s),how:`${SN[s]} 정부 붕괴(지지도 0) · 정전 수용`};
   }
 }
@@ -891,16 +901,17 @@ function sandbox(){const{log,...r}=state;const c=JSON.parse(JSON.stringify(r));c
 /* 규칙 AI 파라미터: 스타일별 기본값 + 에이전트별 덮어쓰기 */
 const PDEF={
   A:{adv:1.6,terr:6,thr:1.5,atkM:1.6,city:14,hqDef:8,infDef:2,cmdP:1,supP:1.5,airRisk:4,airThr:2,lmThr:12,mslThr:12,strM:1,teamThr:4,civA:.8,civI:2,spgHold:0,samAgg:1,airIdle:1,
-     pres:0,reserve:6,muR:.8,manCap:12,fill:50,maxBuy:3,nSpg:2,nMlrs:2,nMsl:3,nSam:2,nShd:2,nAtg:2,nFpv:2,nLm:2,ftrX:1,nEww:1,nBmb:1,bmbM:70,cybM:45,fillK:0,oilLo:45,facW:0,facCap:0,nCp:2,ftrCap:6,mobLo:8,mobHi:40,mobSup:50,fortThr:9,digStay:1,focus:1.2,focusF:4,dead:8,deadT:10,deadX:0},
+     pres:0,reserve:6,muR:.8,manCap:12,fill:50,maxBuy:3,nSpg:2,nMlrs:2,nMsl:3,nSam:2,nShd:2,nAtg:2,nFpv:2,nLm:2,ftrX:1,nEww:1,nBmb:1,bmbM:70,cybM:45,fillK:0,oilLo:45,facW:0,facCap:0,nCp:2,ftrCap:6,mobLo:8,mobHi:40,mobSup:50,fortThr:9,digStay:1,focus:1.2,focusF:4,dead:8,deadT:10,deadX:0,nav:1},
   D:{adv:1.1,terr:12,thr:3,atkM:1,city:14,hqDef:16,infDef:4,cmdP:2,supP:1.5,airRisk:7,airThr:4,lmThr:16,mslThr:16,strM:1.3,teamThr:6,civA:1.6,civI:5,spgHold:1,samAgg:0,airIdle:0,
-     pres:45,reserve:6,muR:.8,manCap:14,fill:50,maxBuy:3,nSpg:2,nMlrs:1,nMsl:2,nSam:2,nShd:2,nAtg:3,nFpv:2,nLm:2,ftrX:0,nEww:0,nBmb:0,bmbM:70,cybM:999,fillK:1,oilLo:45,facW:0,facCap:0,nCp:2,ftrCap:5,mobLo:12,mobHi:45,mobSup:45,fortThr:4,digStay:3,focus:0,focusF:0,dead:5,deadT:6,deadX:0}
+     pres:45,reserve:6,muR:.8,manCap:14,fill:50,maxBuy:3,nSpg:2,nMlrs:1,nMsl:2,nSam:2,nShd:2,nAtg:3,nFpv:2,nLm:2,ftrX:0,nEww:0,nBmb:0,bmbM:70,cybM:999,fillK:1,oilLo:45,facW:0,facCap:0,nCp:2,ftrCap:5,mobLo:12,mobHi:45,mobSup:45,fortThr:4,digStay:3,focus:0,focusF:0,dead:5,deadT:6,deadX:0,nav:1}
 };
 const FILLK=[['arm','ifv'],['inf','atg'],['ifv','spg'],['arm','mlrs'],['inf','fpv']];
 let AP=null;
 const ap=(sty)=>AP||PDEF[sty==='A'?'A':'D'];
 /* 작전 계획: 북부·중부·남부 축 중 주공 축을 정해 병력·화력을 집중, 나머지 축은 고수 */
 const AXN=['북부','중부','남부'];
-const axOf=h=>{const y=h/W|0;return y<=5?0:y<=10?1:y<LH?2:-1};
+const landH=()=>isSea()?LH:H; // 땅이 있는 행 수
+const axOf=h=>{const y=h/W|0,L=landH();return L===LH?(y<=5?0:y<=10?1:y<LH?2:-1):y<=6?0:y<=13?1:2};
 function opScore(s){
   const o=foe(s),sc=[0,0,0],own=[0,0,0],en=[0,0,0];
   for(const c of state.cities){const a=axOf(c.i);if(a<0||c.o===s)continue;sc[a]+=c.o===o?(c.hq?30:c.kind==='town'?3:10):6}
@@ -1049,9 +1060,9 @@ function engOpts(u,ty){
   if(u.k==='trn'){if(ty==='load')return u.ld&&!u.car?[u.i,...NB[u.i]].filter(h=>state.units.some(x=>x.hp>0&&x.s===s&&!x.cr&&(x.k==='abn'||x.k==='sof')&&!x.mv&&x.i===h)):[];if(ty==='drop')return!u.ld&&u.car?dropHexes(u).filter(h=>airSup(s,h).ok):[];return[]}
   if(u.k==='lst'){if(ty==='load')return u.car?[]:hs.filter(h=>land(h)&&state.units.some(x=>x.hp>0&&x.s===s&&!x.cr&&MAN.has(x.k)&&!x.mv&&x.i===h));if(ty==='unload')return u.car?NB[u.i].filter(h=>land(h)&&!gu(h)):[];return[]}
   if(u.k!=='eng'||ty==='load'||ty==='unload')return[];
-  if(ty==='bab'||ty==='bdp'){const b=BUILD[ty];if(state.eco[s].m<b.c)return[];return hs.filter(h=>!['w','s','c','v'].includes(state.m[h])&&(state.m[h]!=='a'||!state.units.some(x=>x.hp>0&&x.k==='wing'&&x.i===h))&&!gu(h)&&(h===u.i?false:true)&&sideOf(h)!==foe(s))}
-  if(BUILD[ty]&&ty!=='bab'&&ty!=='bdp'){const b=BUILD[ty];if(state.eco[s].m<b.c)return[];const st=h=>state.units.some(x=>x.hp>0&&(isFac(x)||['site','wing','dep'].includes(x.k))&&x.i===h);return hs.filter(h=>h!==u.i&&!['w','s','c','v','a','b'].includes(state.m[h])&&!st(h)&&!gu(h)&&sideOf(h)===s&&!visP(s).some(x=>MAN.has(x.k)&&dist(x.i,h)<=3))}
-  if(ty==='fort'){state.fort??={};return state.eco[s].m<FORT_C?[]:hs.filter(h=>land(h)&&state.m[h]!=='b'&&fortL(h)<FORT_MAX&&!state.units.some(x=>x.hp>0&&x.s!==s&&isG(x)&&x.i===h))}
+  if(ty==='bab'||ty==='bdp'){const b=BUILD[ty];if(state.eco[s].m<b.c)return[];return hs.filter(h=>!['w','s','c','v'].includes(state.m[h])&&!NOBLD.has(state.m[h])&&(state.m[h]!=='a'||!state.units.some(x=>x.hp>0&&x.k==='wing'&&x.i===h))&&!gu(h)&&(h===u.i?false:true)&&sideOf(h)!==foe(s))}
+  if(BUILD[ty]&&ty!=='bab'&&ty!=='bdp'){const b=BUILD[ty];if(state.eco[s].m<b.c)return[];const st=h=>state.units.some(x=>x.hp>0&&(isFac(x)||['site','wing','dep'].includes(x.k))&&x.i===h);return hs.filter(h=>h!==u.i&&!['w','s','c','v','a','b'].includes(state.m[h])&&!NOBLD.has(state.m[h])&&!st(h)&&!gu(h)&&sideOf(h)===s&&!visP(s).some(x=>MAN.has(x.k)&&dist(x.i,h)<=3))}
+  if(ty==='fort'){state.fort??={};return state.eco[s].m<FORT_C?[]:hs.filter(h=>land(h)&&state.m[h]!=='b'&&state.m[h]!=='e'&&fortL(h)<FORT_MAX&&!state.units.some(x=>x.hp>0&&x.s!==s&&isG(x)&&x.i===h))}
   if(ty==='rep')return state.eco[s].m<4?[]:hs.filter(h=>state.units.some(x=>x.hp>0&&x.s===s&&(isFac(x)||x.k==='wing'||x.k==='dep')&&x.i===h&&x.hp<U[x.k].hp));
   if(ty==='mine')return u.mn>0?hs.filter(h=>land(h)&&!state.mines.some(m=>m.i===h&&(m.s===s||m.kn[s]))&&!state.units.some(x=>x.hp>0&&x.s!==s&&!isA(x)&&x.i===h&&sees(s,x))):[];
   if(ty==='clear')return hs.filter(h=>state.mines.some(m=>m.i===h&&(m.s===s||m.kn[s])));
@@ -1097,12 +1108,12 @@ function decideG(u,sty){
   const tg=state.cities.filter(c=>c.o!==s),hq=state.cities.find(c=>c.hq===s);
   const hqT=fg.some(e=>MAN.has(e.k)&&dist(e.i,hq.i)<=4)||gh.some(g=>MAN.has(g.k)&&dist(g.i,hq.i)<=3);
   let best=null;const fgN=fg.filter(e=>dist(e.i,u.i)<=U[u.k].mv+2);
-  const ax=P.focus>0?opAx(s):-1,uy=u.i/W|0,band=[[0,5],[6,10],[11,LH-1]][ax]||null,far=band&&u.k!=='abn'&&(uy<band[0]-3||uy>band[1]+3),adv=P.adv*(far?.5:1),dstay=P.digStay*(far?2:1);
+  const ax=P.focus>0?opAx(s):-1,uy=u.i/W|0,band=(isSea()?[[0,5],[6,10],[11,LH-1]]:[[0,6],[7,13],[14,H-1]])[ax]||null,far=band&&u.k!=='abn'&&(uy<band[0]-3||uy>band[1]+3),adv=P.adv*(far?.5:1),dstay=P.digStay*(far?2:1);
   for(const h of[u.i,...R.D]){
     const t=state.m[h],c=cityAt(h),inC=h===u.i||cmdAt(s,h);let sc=0,why='';
     if(c&&c.o!==s){sc+=c.hq?60:P.city;why=`${c.n} 점령`}
     if(P.facCap){const f=state.units.find(x=>x.i===h&&x.hp>0&&x.s!==s&&isFac(x));if(f){sc+=P.facCap;why=`${U[f.k].n} 점령`}}
-    if(tg.length)sc-=Math.min(...tg.map(c=>dist(h,c.i)*(c.hq?1.3:1)*(ax<0||axOf(c.i)===ax?1:1+P.focus)))*adv;
+    if(tg.length)sc-=Math.min(...tg.map(c=>(P.nav?gdist(c.i,u.k)[h]:dist(h,c.i))*(c.hq?1.3:1)*(ax<0||axOf(c.i)===ax?1:1+P.focus)))*adv;
     if(c&&c.o===s&&u.k==='inf'){sc+=fg.filter(e=>dist(e.i,h)<=4).length*P.infDef+(c.hq&&hqT?P.hqDef:0);if(c.hq&&hqT)why='본부 방어'}
     sc+=(T[t].d-1)*P.terr+fortL(h)*FORT_B*P.terr*2.5;
     if(h===u.i)sc+=(u.dg||0)*dstay;
@@ -1215,7 +1226,7 @@ function engTry(u,sty,out){
     for(const h of engOpts(u,'mine')){
       if(sideOf(h)===o)continue;
       let v=0;
-      if(h%W===MID)v+=4;else if(NB[h].some(j=>j%W===MID&&state.m[j]!=='w'))v+=3;
+      if(h%W===MID)v+=4;else if(NB[h].some(j=>j%W===MID&&!NOGO.has(state.m[j])))v+=3;
       const c=cityAt(h);if(c&&c.o===s)v+=1.5;
       if(fg.some(e=>MAN.has(e.k)&&dist(e.i,h)<=4))v+=2;
       if(v>bv){bv=v;bh=h}

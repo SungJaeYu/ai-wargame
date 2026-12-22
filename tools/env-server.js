@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // JSON-lines environment server. One request per line on stdin, one response per line on stdout.
-// {"cmd":"reset","seed":1}            -> {"obs":{B,R}}
+// {"cmd":"reset","seed":1,"map":"coast"} -> {"obs":{B,R}}
 // {"cmd":"legal","side":"B"}          -> legal actions
 // {"cmd":"plan","agent":"ruleA","side":"R"} -> built-in agent orders
 // {"cmd":"planp","base":"A","over":{"adv":2},"side":"B"} -> rule AI orders with parameter overrides
@@ -16,7 +16,7 @@ rl.on('line',line=>{
   try{
     ctx.__m=m;
     switch(m.cmd){
-      case'reset':out({obs:run('WG.reset(__m.seed||1)')});break;
+      case'reset':out({obs:run('WG.reset(__m.seed||1,__m.map)')});break;
       case'obs':out(run('WG.obs(__m.side)'));break;
       case'legal':out(run('WG.legal(__m.side)'));break;
       case'plan':out(run('WG.plan(__m.agent,__m.side).rec'));break;

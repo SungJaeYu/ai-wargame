@@ -53,7 +53,7 @@ for(const t of TUNED)AGENTS[t.k]={n:t.n,d:t.d,plan:s=>planAI(s,t.base,t.p)};
 function obsOf(s){
   const e=state.eco[s];
   return{
-    turn:state.turn,maxTurn:MAXT,side:s,over:state.over,
+    turn:state.turn,maxTurn:MAXT,map:state.map,side:s,over:state.over,
     eco:{money:e.m,income:e.inc,upkeep:e.upk,oil:e.oil,power:e.pw,powerDemand:e.pd,powerRatio:+e.pr.toFixed(2),support:+e.sup.toFixed(1),intl:+e.intl.toFixed(1),priceMult:pm(s),sanctioned:sanc(s),blockade:!!e.blk,munitions:{...e.mu},manpower:e.mp,manpowerGain:e.mpg,mobilization:e.mob||0,aid:e.aid||0},
     vp:{...state.vp},
     fort:{...(state.fort||{})},
@@ -100,7 +100,8 @@ function policyAgent(name,fn){
 function scoreOf(s){const o=foe(s),e=state.eco;return state.vp[s]-state.vp[o]+(e[o].lost-e[s].lost)/10}
 const WG={
   agents:AGENTS,
-  reset(seed=1){state=newGame(seed);updateSeen();initEco();return{B:obsOf('B'),R:obsOf('R')}},
+  maps:MAPS,
+  reset(seed=1,map='coast'){state=newGame(seed,map);updateSeen();initEco();return{B:obsOf('B'),R:obsOf('R')}},
   obs:s=>obsOf(s),
   legal:s=>legalOf(s),
   plan:(agent,s)=>AGENTS[agent].plan(s),
@@ -117,12 +118,12 @@ const WG={
     return{obs:{B:obsOf('B'),R:obsOf('R')},reward:rw,done,info:{over:state.over,events:res,politics:pol}};
   },
   summary(){
-    const o={turns:state.turn,winner:state.over?state.over.w:null,how:state.over?state.over.how:'',vp:{...state.vp},side:{}};
+    const o={map:state.map,turns:state.turn,winner:state.over?state.over.w:null,how:state.over?state.over.how:'',vp:{...state.vp},side:{}};
     for(const s of['B','R']){const e=state.eco[s],al=alive(s).filter(u=>!isFac(u));o.side[s]={lost:e.lost,support:Math.round(e.sup),intl:Math.round(e.intl),civ:e.civ,money:e.m,oil:Math.round(e.oil),power:+e.pr.toFixed(2),units:al.length,facilities:alive(s).filter(isFac).length,cities:state.cities.filter(c=>c.o===s).length}}
     return o;
   },
-  play(a,b,seed,maxT=MAXT){
-    state=newGame(seed);updateSeen();initEco();let g=0;
+  play(a,b,seed,maxT=MAXT,map='coast'){
+    state=newGame(seed,map);updateSeen();initEco();let g=0;
     while(!state.over&&g++<maxT+2){const P={B:AGENTS[a].plan('B').rec,R:AGENTS[b].plan('R').rec};this.step(P)}
     return this.summary();
   }
