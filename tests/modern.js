@@ -1,6 +1,6 @@
 // 새 규칙 단위 검사
 const {load}=require('../tools/load.js');const {run}=load();
-const T=(n,c)=>{let r;try{r=run(`(()=>{${c}})()`)}catch(e){r='ERR '+e.message}console.log(r===true?'ok ':'FAIL',n,r===true?'':JSON.stringify(r))};
+const T=(n,c)=>{let r;try{r=run(`(()=>{${c}})()`)}catch(e){r='ERR '+e.message}if(r!==true)process.exitCode=1;console.log(r===true?'ok ':'FAIL',n,r===true?'':JSON.stringify(r))};
 run(`var RS=(seed=5,m='coast')=>{WG.reset(seed,m)};var U1=(s,k)=>state.units.find(u=>u.s===s&&u.k===k&&u.hp>0);var EMP={B:{},R:{}};var CL=()=>{state.seed=[...Array(500).keys()].find(z=>[0,1,2,3].every(d=>wxAt(z,state.map,state.turn+d)==='clear'));bump()}`);
 T('날씨 결정적·분포',`const c={};for(let s=0;s<2000;s++){const k=wxAt(s,'coast',5);c[k]=(c[k]||0)+1}return Math.abs(c.clear/2000-.5)<.05&&Math.abs(c.storm/2000-.1)<.03&&wxAt(3,'snow',7)===wxAt(3,'snow',7)||c`);
 T('살상지대: 적 FPV 2칸, 재머가 절반',`RS();CL();const f=U1('R','fpv'),i=U1('B','inf');f.i=8*W+8;for(const e of state.units)if(e.s==='R'&&MAN.has(e.k))e.i=0;bump();const h=8*W+10;state.m[h]='p';const a=kzTrue('B')[h];const j=U1('B','jam');j.i=h;j.em=1;bump();const b=kzTrue('B')[h];return a>.9&&Math.abs(b/a-.5)<.05||[a,b]`);
@@ -18,4 +18,9 @@ const ex=(hs)=>{let d=0;for(let k=0;k<150;k++){RS(k+1);CL();const w=U1('R','wing
 console.log('침투 드론 평균 피해(엄체호 0/3단계)',run('CV'));
 T('계획이 숨은 적·지뢰를 새지 않게 한다',`RS();CL();const i=U1('B','inf'),h=8*W+6;for(let k=0;k<N;k++)if(state.m[k]!=='s'&&state.m[k]!=='c')state.m[k]='p';for(const u of state.units)if(u!==i&&u.s==='R')u.i=20*W+24;i.i=h;bump();const t=h+2;state.mines.push({i:h+1,s:'R',kn:{R:1}},{i:h+2,s:'R',kn:{R:1}},...NB[h].map(j=>({i:j,s:'R',kn:{R:1}})));const x=planWith('B',s=>{const u=state.units.find(q=>q.id===i.id);const R=reach(u);const d=[...R.D].find(j=>dist(j,h)===2);const m=moveG(u,d,R);return[m]});return x.rec[i.id].mv!=null&&dist(x.rec[i.id].mv,h)===2||x`);
 T('폭풍: 자폭드론·헬기 이륙 불가',`RS();state.seed=[...Array(999).keys()].find(z=>wxAt(z,'coast',4)==='storm');state.turn=4;bump();return airBegin(U1('B','lm'),0).blk===1&&airBegin(U1('B','hel'),0).blk===1&&!airBegin(U1('B','ftr'),40).blk`);
+T('되돌림: 이동이 막혀 물러날 때 적이 있는 칸으로 가지 않는다',`let hit=0;for(let t=0;t<40;t++){RS(t+1,'plain');CL();
+const b=10*W+12,[a,c,y]=NB[b].flatMap(a=>NB[b].flatMap(c=>NB[b].map(y=>[a,c,y]))).find(([a,c,y])=>dist(a,c)===2&&dist(a,y)===2&&dist(c,y)===2),d=NB[c].find(j=>dist(j,b)===2&&dist(j,a)===3),x=NB[y].find(j=>dist(j,b)===2&&dist(j,a)===3);
+for(let k=0;k<N;k++)state.m[k]=[a,b,c,d,y,x].includes(k)?'p':'m';state.cities=state.cities.filter(q=>![a,b,c,d,y,x].includes(q.i));
+const r=U1('R','mlrs'),f=U1('R','sup'),e=U1('B','inf');state.units=[r,f,e];r.i=a;f.i=c;e.i=x;state.mines=[{i:c,s:'B',kn:{B:1}}];bump();updateSeen();
+[...groundPulse([{u:r,o:{mv:d}},{u:e,o:{mv:b}}])];if(e.i===b&&r.hp<U.mlrs.hp)hit++;if(r.i===e.i||r.i===f.i||e.i===f.i)return[t,r.i,e.i,f.i]}return hit>0||'상황 재현 안 됨'`);
 T('sanitize·legal',`RS();const l=WG.legal('B');const a=l.units.find(u=>u.k==='inf'),w=l.units.find(u=>u.k==='wing'),s=l.units.find(u=>u.k==='ssk');const z=sanitize({[a.id]:{ni:true},[w.id]:{dis:1},$buy:['cov:oil']},'B');return a.night===true&&w.disperse===true&&s.acts.some(x=>x.ty==='smine')&&z[a.id].ni===1&&z[w.id].dis===1||[a,w,s,z]`);

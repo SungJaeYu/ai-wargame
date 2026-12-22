@@ -1018,7 +1018,9 @@ function* groundPulse(items){
   }
   for(const m of ms){
     const u=m.u;let ix=m.p.indexOf(u.i);
-    while(ix>0&&state.units.some(x=>x!==u&&x.hp>0&&x.s===u.s&&same(u,x,u.i)&&x.i===u.i)){ix--;u.i=m.p[ix]}
+    const tk=h=>state.units.some(x=>x!==u&&x.hp>0&&same(u,x,h)&&x.i===h); // 아군뿐 아니라 그사이 들어온 적도 피한다
+    while(ix>0&&tk(u.i)){ix--;u.i=m.p[ix]}
+    if(ix===0&&isG(u)&&state.units.some(x=>x.hp>0&&x.s!==u.s&&same(u,x,u.i)&&x.i===u.i)){const alt=m.p.flatMap(h=>NB[h]).filter(h=>cost(u.k,state.m[h])<99&&!tk(h)&&!state.units.some(x=>x.hp>0&&x.s!==u.s&&isFac(x)&&x.i===h)).sort((a,b)=>dist(a,m.from)-dist(b,m.from))[0];if(alt!=null)u.i=alt}
     if(u.car){const c=byId(u.car);if(c)c.i=u.i}
     u.mv=1;u.rv=0;if(u.i!==m.from)useOil(u);
     const cap=capAt(u);if(cap)m.notes.push(cap);
