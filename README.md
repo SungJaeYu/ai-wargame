@@ -13,7 +13,8 @@
 - `tools/bench.js` — 헤드리스 리그, `tools/env-server.js` — JSON 줄 프로토콜 서버
 - `python/wargame_env.py` — Python Gym 스타일 래퍼 (유닛 단위 명령)
 - `python/macro_env.py`, `python/train_reinforce.py` — 강화학습 베이스라인 (작전 태세 선택, numpy만 사용)
-- `tools/tune.js`, `tools/validate.js` — 규칙 AI 파라미터 리그 탐색·검증
+- `tools/tune.js`(진화), `tools/surface.js`(반응표면), `tools/validate.js` — 규칙 AI 파라미터 탐색·검증. 탐색 범위는 `tools/space.js`
+- `tests/ai.js`, `tests/modern.js`, `tests/icons.js` — 검사
 
 ## 실행
 
@@ -22,7 +23,9 @@ python3 -m http.server 8000   # http://localhost:8000
 node tools/bench.js 20 ruleA,ruleD,greedy,random 1
 python3 python/wargame_env.py
 python3 python/train_reinforce.py --iters 30 --batch 12   # RL 베이스라인 학습
-node tools/tune.js 8 16 4 tune-out.json                  # 규칙 AI 리그 탐색
+node tools/tune.js 8 16 4 tune-out.json                  # 규칙 AI 진화 탐색
+node tools/surface.js tP tP,ruleA,ruleD 1600 20001       # 규칙 AI 반응표면 탐색
+node tests/ai.js                                         # AI 검사(약 30초)
 ```
 
 처음이면 메뉴의 "튜토리얼"로 시작한다. 판정 연출은 상단에서 속도를 바꾸거나 "건너뛰기"(S)로 넘긴다. 각 턴 결과는 "↺ 다시 보기"(R)로 다시 재생할 수 있다.
@@ -73,8 +76,13 @@ WG.step({B: orders, R: orders})      // {obs, reward, done, info}
 
 ## 내장 에이전트
 
-- `ruleA`, `ruleD`: 공세·방어 가중치 규칙 AI. 작전 계획(주공 축)과 구매 규칙을 쓴다.
-- `tS` 탐색 AI · 전면 압박, `tA` 탐색 AI · 강습, `tC` 탐색 AI · 종심 타격: 리그 탐색으로 찾은 규칙 AI 파라미터. 새 시드 5001~5016 라운드로빈(에이전트당 128판, 현행 규칙) 평균 점수: tC 0.63, tA 0.58, tS 0.52, ruleD 0.40, ruleA 0.38. 오차 ±0.09라 순위가 붙은 에이전트끼리의 우열은 확정할 수 없다.
+- `ruleA`, `ruleD`: 공세·방어 가중치 규칙 AI. 작전 계획(주공 축), 임무 배정(수도 수비·침투 요격·본부 공략), 송전 복구, 구매 규칙을 쓴다.
+- `tS` 전면 압박, `tA` 강습, `tC` 종심 타격: 1~3차 탐색으로 찾은 파라미터.
+- `tP` 기반 타격: 4차 탐색 결과. 병력을 아끼면서 미사일 포대·FPV를 모으고 적 변전소를 먼저 친다. 가장 강하다.
+- 규칙 AI는 자기 진영이 아는 정보만으로 계획한다. 보이지 않는 적의 위치·재정·탄약을 바꿔도 계획이 같다(`tests/ai.js`).
+
+새 시드 61001~61016 라운드로빈(맵 섞음, 에이전트당 160판, 무승부 0.5) 평균 점수: tP 0.90, tA 0.54, tS 0.44, tC 0.42, ruleA 0.36, ruleD 0.33. 오차 약 ±0.07. tP를 뺀 나머지끼리의 순위는 붙은 것끼리 확정할 수 없다.
+
 - `greedy`, `random`: 하한선 기준.
 
 ## 강화학습 베이스라인 (Python)
