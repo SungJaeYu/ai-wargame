@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>AI 합동전 워게임</title>
-<meta name="claude:search" content="현대 합동전 헥스 워게임. 규칙 AI와 대전하거나 AI끼리 관전한다. 동시 턴, 지상·방공·전자전·항공·해군·특수작전, 맵 8종(하천·평원·산악·사막·해협·설원·대도시·습지), 경제·공장·정유·전력·탄약 재고, 정치(지지도·국제 여론·민간 피해).">
+<meta name="claude:search" content="현대 합동전 헥스 워게임. 규칙 AI와 대전하거나 AI끼리 관전한다. 동시 턴, 지상·방공·전자전·항공·해군·특수작전, 맵 8종(하천·평원·산악·사막·해협·설원·대도시·습지), 드론 살상지대, 요격 드론, GPS 교란, 기뢰, 날씨, 경제·공장·정유·전력·탄약 재고, 정치(지지도·국제 여론·민간 피해).">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap">
@@ -12,7 +12,7 @@
 </head>
 <body>
 <header class="hud" id="hud">
-  <div class="brand"><b>합동전</b><span id="turnTag">턴 1/25</span><span id="phase" class="phase"></span></div>
+  <div class="brand"><b>합동전</b><span id="turnTag">턴 1/25</span><span id="wxTag" title="날씨와 다음 턴 예보"></span><span id="phase" class="phase"></span></div>
   <div class="res" id="res"></div>
   <div class="acts">
     <button id="prodBtn" class="hb" hidden>생산 <kbd>P</kbd></button>
@@ -34,12 +34,15 @@
       <defs>
         <pattern id="hB" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2.2" height="7" fill="#3b80ea" fill-opacity=".38"/></pattern>
         <pattern id="hR" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><rect width="2.2" height="7" fill="#e5493c" fill-opacity=".38"/></pattern>
+        <pattern id="kzP" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="9" height="9" fill="#ff8a1f" fill-opacity=".28"/><rect width="1.8" height="9" fill="#ff7a00" fill-opacity=".95"/></pattern>
       </defs>
       <image id="gnd" x="0" y="0" width="1140" height="1170" preserveAspectRatio="none"/><g id="ltr"></g><g id="ls"></g><g id="lt"></g><g id="lo"></g><g id="lu"></g><g id="lf"></g>
     </svg>
+    <div id="wx" aria-hidden="true"></div>
     <div class="layers" id="layers">
       <label><input type="checkbox" id="lyTerr" checked> 영토</label>
       <label><input type="checkbox" id="lyRng" checked> 사거리·탐지</label>
+      <label title="적 드론이 노리는 칸. 진할수록 위험하다"><input type="checkbox" id="lyKz" checked> 드론 지대</label>
       <label><input type="checkbox" id="lyLbl"> 좌표</label>
       <label><input type="checkbox" id="lySnd" checked> 소리</label>
     </div>

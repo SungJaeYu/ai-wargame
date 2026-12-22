@@ -249,3 +249,21 @@ body.replaying #endt,body.replaying #prodBtn{opacity:.4;pointer-events:none}
 #mDesc{margin:8px 0 0;font-size:14px;color:var(--mut)}
 @media(max-width:980px){#mMaps{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:480px){#mMaps{gap:6px}.mp{padding:3px}.mp b{font-size:12.5px}.mp small{display:none}}
+
+/* 드론 지대·날씨 */
+.kz{fill:url(#kzP);pointer-events:none}
+.rwt{font:700 9.5px 'IBM Plex Sans KR',sans-serif;fill:#1a1405;text-anchor:middle}
+#wxTag{font-size:12.5px;color:var(--mut);white-space:nowrap}#wxTag b{color:var(--ink);font:600 13px 'IBM Plex Sans KR',sans-serif;letter-spacing:0}#wxTag small{font-size:inherit;opacity:.85}
+#wxTag b.storm{color:#ffb35a}#wxTag b.fog,#wxTag b.rain{color:#a9cbe8}
+#wx{position:absolute;inset:0;pointer-events:none;overflow:hidden;opacity:0;transition:opacity .8s}
+#wx::before{content:'';position:absolute;inset:-120px}
+#wx.rain,#wx.fog,#wx.storm{opacity:1}
+#wx.rain::before,#wx.storm::before{background:repeating-linear-gradient(103deg,#cfe4ff00 0 9px,#cfe4ff26 9px 10px,#cfe4ff00 10px 23px);animation:wxr .7s linear infinite}
+#wx.storm{background:#0b142038}#wx.storm::before{animation-duration:.4s}
+#wx.fog::before{background:radial-gradient(40% 30% at 25% 35%,#e8eef255,#e8eef200),radial-gradient(45% 34% at 72% 60%,#e8eef24d,#e8eef200),radial-gradient(38% 30% at 50% 88%,#e8eef240,#e8eef200);animation:wxf 26s ease-in-out infinite alternate}
+#wx.snow.rain::before,#wx.snow.storm::before{background:radial-gradient(circle at 20% 30%,#fffffff0 0 1.6px,#fff0 2.2px) 0 0/46px 46px,radial-gradient(circle at 70% 70%,#ffffffd0 0 1.3px,#fff0 1.9px) 0 0/34px 34px;animation:wxs 5s linear infinite}
+#wx.snow.storm::before{animation-duration:1.8s}
+#wx.desert.rain,#wx.desert.storm,#wx.desert.fog{background:#c99a5030}#wx.desert.storm{background:#b8813c70}
+#wx.desert.rain::before,#wx.desert.storm::before{background:repeating-linear-gradient(8deg,#ffe0a800 0 13px,#ffe0a82e 13px 15px,#ffe0a800 15px 31px);animation:wxd 1.1s linear infinite}
+@keyframes wxr{to{transform:translate(-27px,117px)}}@keyframes wxf{from{transform:translateX(-60px)}to{transform:translateX(70px)}}@keyframes wxs{to{transform:translate(-46px,92px)}}@keyframes wxd{to{transform:translate(100px,14px)}}
+@media (prefers-reduced-motion:reduce){#wx::before{animation:none!important}}

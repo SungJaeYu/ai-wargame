@@ -84,10 +84,13 @@ WG.play('ruleA','ruleD',seed,25,'mount') // 한 판 전체 → 요약</pre>
   "B20": {"em": 0},                          // 레이더·재머 방사 끄기/켜기
   "B31": {"lo": "strike"},                   // 항공기 무장 변경(지상 대기 중)
   "B7":  {"act": {"ty": "fort", "h": 181}},  // 공병 진지 구축
-  "$buy": ["tnk", "mu:sh", "oil", "mob:1"]   // 구매: 유닛 키 · mu:탄약 · oil · cyb · mob:0~2(동원 단계)
+  "B1":  {"ni": 1, "mv": 180},               // 야간 이동(이동력 절반, 드론 피격 감소)
+  "B16": {"dis": 1, "act": {"ty": "has", "h": 301}}, // 비행단: 항공기 분산, 엄체호 건설(자기 칸)
+  "B29": {"act": {"ty": "smine", "h": 470}},  // 기뢰 부설 (잠수함·호위함). 제거는 sclr
+  "$buy": ["tnk", "mu:sh", "oil", "mob:1"]   // 구매: 유닛 키 · mu:탄약 · oil · cyb · mob:0~2(동원 단계) · cov:air|oil|ad(침투 드론)
 }</pre>
     <h3>관측</h3>
-    <p><code>obs.own</code> 아군 전체(체력·탄창·연료), <code>obs.enemy</code> 탐지된 적만(식별 전에는 종류·체력 불명, 시설은 항상 보임), <code>obs.eco</code> 자금·유류·전력·탄약 비축·병력·동원 단계·원조·지지도·국제여론·가격배수, <code>obs.fort</code> 진지 칸, <code>own[].dig</code> 참호 단계, <code>obs.cities</code>, <code>obs.queue</code>.</p>
+    <p><code>obs.own</code> 아군 전체(체력·탄창·연료), <code>obs.enemy</code> 탐지된 적만(식별 전에는 종류·체력 불명, 시설은 항상 보임), <code>obs.eco</code> 자금·유류·전력·탄약 비축·병력·동원 단계·원조·지지도·국제여론·가격배수, <code>obs.fort</code> 진지 칸, <code>own[].dig</code> 참호 단계, <code>obs.killzone</code> 보이는 적 드론이 노리는 칸과 세기, <code>obs.mines</code> 아는 지뢰·기뢰, <code>obs.weather</code>·<code>obs.forecast</code> 날씨와 다음 턴 예보, <code>obs.covertReady</code> 침투 드론 재사용까지 남은 턴, <code>obs.cities</code>, <code>obs.queue</code>.</p>
     <h3>보상</h3>
     <p>턴마다 (VP 차 + 상대 손실 − 아군 손실/10) 변화량 ÷ 100. 종료 시 승 +1, 패 −1, 무 0.</p>
     <h3>Node / Python</h3>
@@ -103,7 +106,6 @@ return o;</pre>
   </section>
 </main>
 <script src="js/maps.js"></script>
-<script src="js/modern.js"></script>
 <script src="js/bench.js"></script>
 </body>
 </html>
