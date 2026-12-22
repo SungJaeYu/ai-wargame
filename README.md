@@ -64,7 +64,7 @@ WG.step({B: orders, R: orders})      // {obs, reward, done, info}
 ## 내장 에이전트
 
 - `ruleA`, `ruleD`: 공세·방어 가중치 규칙 AI. 작전 계획(주공 축)과 구매 규칙을 쓴다.
-- `tS` 탐색 AI · 전면 압박, `tA` 탐색 AI · 강습, `tC` 탐색 AI · 종심 타격: 리그 탐색으로 찾은 규칙 AI 파라미터. tA·tC는 현실성 재검토(방공망 제압·공군 개편) 후 다시 찾았다. 새 시드 검증(16판): tA ruleA 69%·ruleD 69%, tC ruleD 81%·tS 69%.
+- `tS` 탐색 AI · 전면 압박, `tA` 탐색 AI · 강습, `tC` 탐색 AI · 종심 타격: 리그 탐색으로 찾은 규칙 AI 파라미터. 새 시드 3001~3016 라운드로빈(에이전트당 128판) 평균 점수: tC 0.64, tA 0.60, tS 0.59, ruleA 0.41, ruleD 0.25. 오차 ±0.09라 탐색 AI끼리의 순위는 확정할 수 없다.
 - `greedy`, `random`: 하한선 기준.
 
 ## 강화학습 베이스라인 (Python)
@@ -81,6 +81,8 @@ python3 python/train_reinforce.py --baselines --games 12      # 고정 태세별
 python3 python/train_reinforce.py --iters 30 --batch 12       # REINFORCE 학습 → python/policy.npz
 python3 python/train_reinforce.py --eval python/policy.npz    # 탐욕 정책 평가
 ```
+
+아래 표는 사거리·공군 개편과 진영 편향 수정 이전 규칙에서 잰 값이다. 현재 규칙으로는 다시 재지 않았다.
 
 측정값(청군, 상대 ruleA, 시드 9001~9024, 24판, 태세 5턴 유지, 무승부 0.5):
 
