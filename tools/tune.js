@@ -11,7 +11,7 @@ const SPACE={
   airRisk:[2,10],airThr:[0,8],lmThr:[6,22],mslThr:[6,22],strM:[.6,1.6],teamThr:[2,9],civA:[.3,2.5],civI:[1,8],
   spgHold:[0,1,1],samAgg:[0,1,1],airIdle:[0,1,1],pres:[0,60],
   reserve:[0,20],muR:[.4,1.4],manCap:[6,20,1],fill:[20,90],maxBuy:[1,6,1],nSpg:[0,4,1],nMlrs:[0,4,1],nMsl:[0,5,1],
-  nSam:[0,4,1],nShd:[0,4,1],nAtg:[0,5,1],nFpv:[0,5,1],nLm:[0,4,1],ftrX:[-1,3,1],nEww:[0,2,1],nBmb:[0,2,1],bmbM:[40,150],cybM:[30,200],fillK:[0,4,1],oilLo:[20,80],facW:[0,25],facCap:[0,30],nCp:[0,3,1],ftrCap:[2,10,1],mobLo:[0,30],mobHi:[20,80],mobSup:[20,70],fortThr:[2,14],digStay:[0,6],focus:[0,3],focusF:[0,10],dead:[0,20]
+  nSam:[0,4,1],nShd:[0,4,1],nAtg:[0,5,1],nFpv:[0,5,1],nLm:[0,4,1],ftrX:[-1,3,1],nEww:[0,2,1],nBmb:[0,2,1],bmbM:[40,150],cybM:[30,200],fillK:[0,4,1],oilLo:[20,80],facW:[0,25],facCap:[0,30],nCp:[0,3,1],ftrCap:[2,10,1],mobLo:[0,30],mobHi:[20,80],mobSup:[20,70],fortThr:[2,14],digStay:[0,6],focus:[0,3],focusF:[0,10],dead:[0,20],deadT:[0,14,1]
 };
 let OPP=[{n:'ruleA'},{n:'ruleD'}],LGN=0; // 리그: 세대마다 명예의 전당 상위가 상대로 추가된다
 

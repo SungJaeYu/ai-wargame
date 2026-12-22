@@ -507,6 +507,8 @@ const VEH=new Set(['arm','ifv','spg','mlrs','msl','sam','shd','abm','rdr','jam',
 const digL=u=>u.i===u.dI?(u.dg||0):0;
 const fortL=h=>(state.fort&&state.fort[h])||0;
 const digF=e=>isG(e)&&!isFac(e)&&!e.ld&&U[e.k].mv>0?(1+DIG_B*digL(e))*(1+FORT_B*fortL(e.i)):1;
+/* 산업시설은 크고 분산돼 있어 원거리 타격 몇 발로 무너지지 않는다. 지상군 점령·특수부대 기습은 그대로 */
+const FACD=.35,FACK=new Set(['msl','cm','rkt','strike','kami','fpv','fire','ngf']);
 function resolve(a,e,kind,ai=a.i,rf=1,rr=1){
   const tm=state.m[e.i],dU=e.ld?2:U[e.k].def,se=str(e);
   let A=(kind==='ngf'?5:kind==='asw'?7:kind==='ssm'?8:kind==='raid'?(MAN.has(e.k)?3:8):U[a.k].atk)*str(a),sup=0;
@@ -515,6 +517,7 @@ function resolve(a,e,kind,ai=a.i,rf=1,rr=1){
   if(a.k==='hel'&&e.k==='arm')A*=1.3;
   if(kind==='strike'&&isF(a)&&(a._sv!=null?a._sv:cntSt(a,'agm')>=2))A*=1.6; // 2발 동시 투하
   if((kind==='msl'||kind==='rkt')&&a._sv)A*=1.6;
+  if(FACK.has(kind)&&isFac(e))A*=FACD;
   if(kind==='atgm')A*=VEH.has(e.k)?1.8:.5;
   if((kind==='fire'||kind==='rkt')&&(e.k==='arm'||e.k==='ifv'))A*=e.k==='arm'?.6:.8;
   if(a.k==='ifv'&&kind==='melee'&&e.k==='arm')A*=1.2;
@@ -888,9 +891,9 @@ function sandbox(){const{log,...r}=state;const c=JSON.parse(JSON.stringify(r));c
 /* 규칙 AI 파라미터: 스타일별 기본값 + 에이전트별 덮어쓰기 */
 const PDEF={
   A:{adv:1.6,terr:6,thr:1.5,atkM:1.6,city:14,hqDef:8,infDef:2,cmdP:1,supP:1.5,airRisk:4,airThr:2,lmThr:12,mslThr:12,strM:1,teamThr:4,civA:.8,civI:2,spgHold:0,samAgg:1,airIdle:1,
-     pres:0,reserve:6,muR:.8,manCap:12,fill:50,maxBuy:3,nSpg:2,nMlrs:2,nMsl:3,nSam:2,nShd:2,nAtg:2,nFpv:2,nLm:2,ftrX:1,nEww:1,nBmb:1,bmbM:70,cybM:45,fillK:0,oilLo:45,facW:0,facCap:0,nCp:2,ftrCap:6,mobLo:8,mobHi:40,mobSup:50,fortThr:9,digStay:1,focus:1.2,focusF:4,dead:8},
+     pres:0,reserve:6,muR:.8,manCap:12,fill:50,maxBuy:3,nSpg:2,nMlrs:2,nMsl:3,nSam:2,nShd:2,nAtg:2,nFpv:2,nLm:2,ftrX:1,nEww:1,nBmb:1,bmbM:70,cybM:45,fillK:0,oilLo:45,facW:0,facCap:0,nCp:2,ftrCap:6,mobLo:8,mobHi:40,mobSup:50,fortThr:9,digStay:1,focus:1.2,focusF:4,dead:8,deadT:10,deadX:0},
   D:{adv:1.1,terr:12,thr:3,atkM:1,city:14,hqDef:16,infDef:4,cmdP:2,supP:1.5,airRisk:7,airThr:4,lmThr:16,mslThr:16,strM:1.3,teamThr:6,civA:1.6,civI:5,spgHold:1,samAgg:0,airIdle:0,
-     pres:45,reserve:6,muR:.8,manCap:14,fill:50,maxBuy:3,nSpg:2,nMlrs:1,nMsl:2,nSam:2,nShd:2,nAtg:3,nFpv:2,nLm:2,ftrX:0,nEww:0,nBmb:0,bmbM:70,cybM:999,fillK:1,oilLo:45,facW:0,facCap:0,nCp:2,ftrCap:5,mobLo:12,mobHi:45,mobSup:45,fortThr:4,digStay:3,focus:0,focusF:0,dead:5}
+     pres:45,reserve:6,muR:.8,manCap:14,fill:50,maxBuy:3,nSpg:2,nMlrs:1,nMsl:2,nSam:2,nShd:2,nAtg:3,nFpv:2,nLm:2,ftrX:0,nEww:0,nBmb:0,bmbM:70,cybM:999,fillK:1,oilLo:45,facW:0,facCap:0,nCp:2,ftrCap:5,mobLo:12,mobHi:45,mobSup:45,fortThr:4,digStay:3,focus:0,focusF:0,dead:5,deadT:6,deadX:0}
 };
 const FILLK=[['arm','ifv'],['inf','atg'],['ifv','spg'],['arm','mlrs'],['inf','fpv']];
 let AP=null;
@@ -923,7 +926,7 @@ function planAI(s,sty,over){
   AP=pres?Object.assign({},PDEF.A,over||{}):P0;
   const rs=ruleSummary(s,sty),items=[];
   if(AP.focus>0)rs.plan=opPlan(s,real)+' · '+rs.plan;if(pres)rs.plan='정치적 압박(지지도 하락): 정부가 성과를 요구해 공세로 전환. '+rs.plan;
-  state.__salvo=planSalvo(s);
+  state.__salvo=planSalvo(s);state.__pkg=seadPkg(s);
   for(const u of ruleOrder(s)){if(u.hp<=0||u.cr)continue;items.push(ruleAct(u,sty))}
   const bought=aiBuy(s,sty);if(bought.length)items.push({u:'생산',k:null,act:bought.join(', '),why:`자금 ${state.eco[s].m}`});
   const rec=REC;REC=null;state=real;bump();AP=null;
@@ -1165,11 +1168,11 @@ function actSpg(u,sty,out,notes){
 }
 function actMsl(u,sty,out,notes){
   if(salvoFire(u,out))return;
-  const s=u.s,adz=threats(s,false);let best=null;
-  for(const e of visP(s)){if(atkKind(u,e)!=='msl')continue;const x=resolve(u,e,'msl'),md=mdef(s,e),ir=md.ids.length,pass=md.pass;const val=(x.d*2+PRIO[e.k]*2+(x.d>=e.hp?10+PRIO[e.k]*2:0)+deadV(s,e))*pass*kcP(s,e,'msl')-civPen(u,e,'msl',sty);if(!best||val>best.val)best={e,val,x,ir}}
+  const s=u.s,adz=threats(s,false),ph=AP.deadX&&seadOn(s);let best=null;
+  for(const e of visP(s)){if(ph&&!ADK.has(e.k)||atkKind(u,e)!=='msl')continue;const x=resolve(u,e,'msl'),md=mdef(s,e),ir=md.ids.length,pass=md.pass;const val=(x.d*2+PRIO[e.k]*2+(x.d>=e.hp?10+PRIO[e.k]*2:0)+deadV(s,e))*pass*kcP(s,e,'msl')-civPen(u,e,'msl',sty);if(!best||val>best.val)best={e,val,x,ir}}
   if(best&&best.val>=ap(sty).mslThr){const e=RU(best.e);out.at={t:tid(s,e),...fight(u,e,'msl')};out.why=`${ptag(best.e)} 미사일 타격 (예상 ${best.x.d}${best.ir?', 요격 위험 감수':''})`;return}
   const moved=supMove(u,out,notes);
-  out.why=mg(u,'bm')<=0?(state.eco[u.s].mu.bm<=0?'탄도미사일 재고 없음':'탄 소진, 보급 쪽으로'):!inSup(u)?'보급 끊김':u.rv&&moved?'발사 위치 노출, 진지 변환':moved?'발사 진지로 이동':'발사 대기';
+  out.why=mg(u,'bm')<=0?(state.eco[u.s].mu.bm<=0?'탄도미사일 재고 없음':'탄 소진, 보급 쪽으로'):!inSup(u)?'보급 끊김':u.rv&&moved?'발사 위치 노출, 진지 변환':moved?'발사 진지로 이동':ph?'제압 단계: 일제 사격 대기':'발사 대기';
 }
 function actSam(u,sty,out,notes){
   const A=sty==='A',s=u.s,rOn=alive(s).some(r=>(r.k==='rdr'||r.k==='aew')&&r.em&&!r.ld&&!jammed(r));
@@ -1251,6 +1254,7 @@ function aiLoadout(u,sty){
   const s=u.s,fs=alive(s).filter(x=>isF(x)&&x.k!=='eww'),ix=fs.indexOf(u),ef=estF(s);
   const sig=threats(s,false).filter(z=>z.k==='sam').length;
   if(u.k==='ftrS'&&sig&&AP&&AP.dead>0)return g('sead'); // 개전 방공망 제압은 스텔스기가 맡는다
+  if(seadOn(s)&&(u.k==='ftrH'||ix>0||!ef))return g('sead'); // 제압 단계: 첫 경전투기만 엄호로 남긴다
   if(u.k==='ftrH')return ef?g('cap'):g('strike');
   if(ix===0)return ef?g('cap'):g('strike');
   if(visP(s).some(e=>isN(e)&&e.k!=='ssk'&&e.k!=='usv')&&ix===fs.length-1)return g('ship');
@@ -1321,9 +1325,12 @@ function actAir(u,sty,out,notes){
     if(u.k==='bmb'&&u.ld&&mg(u,'cm')<=0){out.why='순항미사일 재고 없음, 대기';return}
   }
   const rem0=mv0-u.mp,rk=riskMap(u.i,rem0,ts);let best=null;
+  const ph=(isF(u)||u.k==='bmb'&&AP.deadX)&&seadOn(s),sv=u.k==='bmb'&&state.__salvo&&state.__salvo[u.id],pkg=ph&&isF(u)?state.__pkg||1:1;
+  const rF=isF(u)?(SAM_P[u.k]/.6)*Math.min(1,2/pkg):1; // 격추 확률과 편대 규모를 반영한 위험 배수
   for(const e of visP(s)){
     if(e.ld)continue;
     let kind,rg;
+    if(sv?RU(e).id!==sv:ph&&!air(e)&&!ADK.has(e.k))continue;
     if(isF(u)){const k=ftrKind(u,e);if(!k)continue;[kind,rg]=k}
     else{if(air(e))continue;if(u.k==='hel'&&mg(u,'at')<=0)continue;if(u.k==='bmb'&&(mg(u,'cm')<=0||e.k==='ssk'))continue;kind=u.k==='lm'?'kami':u.k==='bmb'?'cm':'strike';rg=u.k==='hel'?RG.hel:u.k==='bmb'?RG.cm:1}
     const cand=rg>=10?[...within(u.i,1)].filter(h=>dist(h,e.i)<=rg&&!(u.ld&&h===u.i)):within(e.i,rg); // 장거리 무장은 현 위치 근처에서 발사
@@ -1331,9 +1338,9 @@ function actAir(u,sty,out,notes){
       const dh=dist(u.i,h);if(dh>rem0||friendAir(u,h))continue;
       if(u.k!=='lm'&&!okFuel(h,rem0-dh))continue;
       const pr=rk(h);let val;
-      if(kind==='air'&&isF(e)){const sv=vision(s).has(e.i);const w=sv?duelWin(u,e):null;val=(w===u?22:w===e?-20:cntSt(u,'aam')>=2?6:-6)+PRIO[e.k]-pr.r*ap(sty).airRisk-dh*.05}
+      if(kind==='air'&&isF(e)){const seen=vision(s).has(e.i);const w=seen?duelWin(u,e):null;val=(w===u?22:w===e?-20:cntSt(u,'aam')>=2?6:-6)+PRIO[e.k]-pr.r*rF*ap(sty).airRisk-dh*.05}
       else{const x=resolve(u,e,kind,h),kill=x.d>=e.hp;
-        val=u.k==='lm'?PRIO[e.k]*3+x.d*1.5+(kill?8+PRIO[e.k]*2:0)-pr.r*6:x.d*2-x.r*1.5+PRIO[e.k]*1.5+(kill?10+PRIO[e.k]*2:0)-pr.r*ap(sty).airRisk*(u.hp<=U[u.k].hp/2?1.5:1)-dh*.05;val+=deadV(s,e)*(kind==='sead'?1.3:1);if(kind==='cm')val=val*mdef(s,e).pass*kcP(s,e,'cm')-pr.r*4;val-=civPen(u,e,kind,sty)}
+        val=u.k==='lm'?PRIO[e.k]*3+x.d*1.5+(kill?8+PRIO[e.k]*2:0)-pr.r*6:x.d*2-x.r*1.5+PRIO[e.k]*1.5+(kill?10+PRIO[e.k]*2:0)-pr.r*rF*ap(sty).airRisk*(u.hp<=U[u.k].hp/2?1.5:1)-dh*.05;val+=deadV(s,e)*(kind==='sead'?1.3:1);if(kind==='cm'&&!sv)val=val*mdef(s,e).pass*kcP(s,e,'cm')-pr.r*4;val-=civPen(u,e,kind,sty)}
       if(!best||val>best.val)best={e,h,kind,val,pr};
     }
   }
@@ -1345,7 +1352,7 @@ function actAir(u,sty,out,notes){
     out.why=`${ptag(best.e)} ${KIND[best.kind]}${best.pr.r?` · 위협 ${best.pr.hit.join(',')} 감수`:''}`;
     return;
   }
-  if(u.ld&&!ap(sty).airIdle&&!(isF(u)&&cntSt(u,'aam')>=3)){out.why='표적 없음, 비행장 대기';return}
+  if(u.ld&&!ap(sty).airIdle&&!(isF(u)&&cntSt(u,'aam')>=3)){out.why=ph?'제압 단계: 방공 표적 공격 기회 대기':'표적 없음, 비행장 대기';return}
   if(!u.ld&&u.fu<=1){fly(bs);out.why='연료 관리, 귀환';return}
   if(!lead){out.why='대기';return}
   const off=isF(u)?2:2;
@@ -1442,6 +1449,11 @@ function actTrn(u,sty,out,notes){
   }
   if(!u.ld){fly(bs);out.why='강하 조건 미충족, 귀환'}else out.why='공중 장악 대기(아군 전투기 엄호·적 방공 제거 필요)';
 }
+/* 개전 제압 단계: deadT턴까지, 알려진 적 지대공·요격 포대가 남아 있는 동안 전투기·폭격기·미사일을 방공 표적에만 쓴다 */
+const ADK=new Set(['sam','abm','rdr','shd']);
+const seadOn=s=>!!(AP&&AP.deadT&&state.turn<=AP.deadT&&visP(s).some(e=>e.k==='sam'||e.k==='abm'));
+/* 편대: 이번 턴 방공을 칠 수 있는 전투기 수. 지대공은 턴당 2발뿐이라 함께 가면 1기당 위험이 준다 */
+const seadPkg=s=>alive(s).filter(u=>isF(u)&&!u.mt&&!u.fi&&u.hp>U[u.k].hp/2&&(hasSt(u,'arm')||hasSt(u,'agm'))).length;
 /* 방공망 제압(DEAD): 적 방공이 살아 있는 동안 지대공·요격·레이더를 먼저 친다 */
 const DEADK={sam:1,abm:1,rdr:.8,shd:.5,ddg:.6};
 const deadV=(s,e)=>{const w=DEADK[e.k];if(!w||!AP||!AP.dead)return 0;return AP.dead*w*(threats(s,false).some(z=>z.k==='sam')?1:.4)};
@@ -1451,14 +1463,16 @@ function icpShots(s,e){let n=0;const v=visP(s); // 적 잔탄은 모르므로 �
   for(const z of v){const d=dist(z.i,e.i);
     if(z.k==='abm'){if(d<=ICP.ABR)n+=3}else if(z.k==='sam'||z.k==='ddg'){if(d<=3)n+=2}else if((z.k==='shd'||z.k==='ffg')&&d<=1)n+=2}
   return n}
+const SVO={bmb:0,mlrs:1,msl:2};
 function planSalvo(s){
   const out={};if(!AP||!AP.dead)return out;
   const tg=visP(s).filter(e=>['abm','sam','rdr'].includes(pk(s,e))).map(e=>({e,w:{abm:3,sam:2.5,rdr:1.5}[pk(s,e)]}));
   if(!tg.length)return out;
   const used=new Set();
   for(const{e}of tg.sort((a,b)=>b.w-a.w)){
-    const sh=alive(s).filter(u=>!used.has(u.id)&&(u.k==='mlrs'||u.k==='msl')&&atkKind(u,e)).sort((a,b)=>(a.k==='mlrs'?0:1)-(b.k==='mlrs'?0:1));
-    const S=icpShots(s,e),need=S+1;let n=0;const pick=[];for(const u of sh){if(n>=need)break;pick.push(u);n+=Math.min(2,mg(u,u.k==='mlrs'?'rk':'bm'))}
+    const sh=alive(s).filter(u=>!used.has(u.id)&&(u.k==='bmb'?mg(u,'cm')>0&&!u.mt&&u.hp>3&&dist(u.i,e.i)<RG.cm:(u.k==='mlrs'||u.k==='msl')&&atkKind(u,e))).sort((a,b)=>SVO[a.k]-SVO[b.k]);
+    const S=icpShots(s,e),need=Math.ceil(S/1.4)+1; // 요격 1회당 평균 1.4발 소모
+    let n=0;const pick=[];for(const u of sh){if(n>=need)break;pick.push(u);n+=u.k==='bmb'?1:Math.min(2,mg(u,u.k==='mlrs'?'rk':'bm'))}
     if(n>=need){for(const u of pick){out[u.id]=RU(e).id;used.add(u.id)}}
   }
   return out;
