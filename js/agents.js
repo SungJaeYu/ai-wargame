@@ -10,7 +10,7 @@ function planRandom(s,rate=.7){
     for(const u of shuf(alive(s).filter(x=>!isFac(x)))){
       if(u.hp<=0||u.cr||state.over)continue;const out={u:u.id,k:u.k,why:'무작위'};
       if(rnd()<rate){
-        if(isA(u)){if(!(u.ld&&u.mt)){const r=mvOf(u)-u.mp,h=[];for(let j=0;j<N;j++)if(dist(u.i,j)<=r)h.push(j);const d=h[Math.floor(rnd()*h.length)];const m=moveA(u,d);if(!m.blk)out.mv=`${lab(m.from)}→${lab(m.to)}`}}
+        if(isA(u)){if(!(u.ld&&(u.mt||rwShut(u)))){const r=mvOf(u)-u.mp,h=[];for(let j=0;j<N;j++)if(dist(u.i,j)<=r)h.push(j);const d=h[Math.floor(rnd()*h.length)];const m=moveA(u,d);if(!m.blk)out.mv=`${lab(m.from)}→${lab(m.to)}`}}
         else if(!u.mv){const R=reach(u),D=[...R.D];if(D.length){const m=moveG(u,D[Math.floor(rnd()*D.length)],R);out.mv=`${lab(m.from)}→${lab(m.to)}`}}
       }
       if(u.hp>0&&!state.over){const ts=visE(s).filter(e=>atkKind(u,e));if(ts.length){const e=ts[Math.floor(rnd()*ts.length)];out.at={t:tid(s,e),...fight(u,e,atkKind(u,e))}}}
@@ -53,11 +53,14 @@ for(const t of TUNED)AGENTS[t.k]={n:t.n,d:t.d,plan:s=>planAI(s,t.base,t.p)};
 function obsOf(s){
   const e=state.eco[s];
   return{
-    turn:state.turn,maxTurn:MAXT,map:state.map,side:s,over:state.over,
+    turn:state.turn,maxTurn:MAXT,map:state.map,weather:wxKey(),forecast:wxKey(1),side:s,over:state.over,
     eco:{money:e.m,income:e.inc,upkeep:e.upk,oil:e.oil,power:e.pw,powerDemand:e.pd,powerRatio:+e.pr.toFixed(2),support:+e.sup.toFixed(1),intl:+e.intl.toFixed(1),priceMult:pm(s),sanctioned:sanc(s),blockade:!!e.blk,munitions:{...e.mu},manpower:e.mp,manpowerGain:e.mpg,mobilization:e.mob||0,aid:e.aid||0},
     vp:{...state.vp},
     fort:{...(state.fort||{})},
-    own:alive(s).map(u=>({id:u.id,k:u.k,hex:u.i,hp:u.hp,dig:u.i===u.dI?(u.dg||0):0,maxHp:U[u.k].hp,landed:!!u.ld,maint:u.mt||0,fuel:u.fu,emit:!!u.em,mag:{...(u.mz||{})},stores:u.st?[...u.st]:null,moved:!!u.mv})),
+    own:alive(s).map(u=>({id:u.id,k:u.k,hex:u.i,hp:u.hp,dig:u.i===u.dI?(u.dg||0):0,maxHp:U[u.k].hp,landed:!!u.ld,maint:u.mt||0,fuel:u.fu,emit:!!u.em,mag:{...(u.mz||{})},stores:u.st?[...u.st]:null,moved:!!u.mv,mines:u.mn||0,...(u.k==='wing'?{runway:u.rw||0,shelter:u.hs||0,dispersed:!!u.dis}:{})})),
+    killzone:[...kzSeen(s)].map((v,i)=>[i,+v.toFixed(2)]).filter(x=>x[1]>0),
+    mines:state.mines.filter(m=>m.s===s||m.kn[s]).map(m=>({hex:m.i,own:m.s===s,sea:isSM(m)})),
+    covertReady:covLeft(s),
     enemy:visE(s).map(x=>({tag:tid(s,x),k:pk(s,x),hex:x.i,hp:idd(s,x)?x.hp:null,air:air(x),identified:idd(s,x)})),
     cities:state.cities.map(c=>({hex:c.i,name:c.n,owner:c.o,kind:c.kind,hq:c.hq,dmg:+c.dmg.toFixed(2)})),
     queue:state.q[s].map(q=>({k:q.k,left:q.t}))
@@ -66,9 +69,10 @@ function obsOf(s){
 function legalOf(s){
   const units=[];
   for(const u of alive(s)){
-    if(isFac(u)||u.k==='site'||u.k==='dep'||u.k==='wing')continue;
+    if(isFac(u)||u.k==='site'||u.k==='dep')continue;
     const o={id:u.id,k:u.k,hex:u.i,moves:[],attacks:[],acts:[]};
-    if(isA(u)){if(!(u.ld&&(u.mt||!oilOk(u)))){const r=mvOf(u)-u.mp;for(let j=0;j<N;j++)if(j!==u.i&&dist(u.i,j)<=r)o.moves.push(j)}}
+    if(u.k==='wing')o.disperse=true;else if(canNi(u))o.night=true;
+    if(isA(u)){if(!(u.ld&&(u.mt||!oilOk(u)||rwShut(u)||wx().gnd&&SMALL.has(u.k)))){const r=mvOf(u)-u.mp;for(let j=0;j<N;j++)if(j!==u.i&&dist(u.i,j)<=r)o.moves.push(j)}}
     else o.moves=[...reach(u).D];
     for(const e of visE(s)){const k=atkKind(u,e);if(k)o.attacks.push({t:tid(s,e),kind:k})}
     if(engCan(u))for(const ty of Object.keys(ENGA)){const hs=engOpts(u,ty);if(hs.length)o.acts.push({ty,hexes:hs})}
@@ -76,7 +80,7 @@ function legalOf(s){
     if(isF(u)&&u.ld)o.loadouts=Object.keys(loOf(u));
     units.push(o);
   }
-  const buy=[...BUYG,...BUYA,...BUYN,...Object.keys(MU).map(t=>'mu:'+t),'oil','cyb','mob:0','mob:1','mob:2'].filter(k=>!canBuy(s,k));
+  const buy=[...BUYG,...BUYA,...BUYN,...Object.keys(MU).map(t=>'mu:'+t),'oil','cyb','cov:air','cov:oil','cov:ad','mob:0','mob:1','mob:2'].filter(k=>!canBuy(s,k));
   return{units,buy};
 }
 function sanitize(rec,s){
@@ -88,6 +92,7 @@ function sanitize(rec,s){
     if(ok(x.mv))y.mv=x.mv;if(ok(x.after))y.after=x.after;
     if(x.at&&typeof x.at.e==='string')y.at={e:x.at.e,k:String(x.at.k||'')};
     if(x.act&&ENGA[x.act.ty]&&ok(x.act.h))y.act={ty:x.act.ty,h:x.act.h};
+    if(x.ni)y.ni=1;if('dis'in x&&u.k==='wing')y.dis=x.dis?1:0;
     if(x.em===0||x.em===1||x.em===true||x.em===false)y.em=x.em?1:0;
     const okL=v=>typeof v==='string'||Array.isArray(v)&&v.length<=8&&v.every(t=>typeof t==='string');if(okL(x.lo))y.lo=Array.isArray(x.lo)?[...x.lo]:x.lo;if(okL(x.nl))y.nl=Array.isArray(x.nl)?[...x.nl]:x.nl;
     o[id]=y;

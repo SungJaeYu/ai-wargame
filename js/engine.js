@@ -48,6 +48,7 @@ const U={
   mlrs:{n:'다연장로켓',d:'g',atk:9,def:2,mv:4,vis:1,hp:6,ret:0},
   atg:{n:'대전차팀',d:'g',atk:5,def:4,mv:3,vis:2,hp:6,ret:2},
   fpv:{n:'FPV 드론팀',d:'g',atk:5,def:2,mv:3,vis:3,hp:4,ret:1},
+  itc:{n:'요격드론팀',d:'g',atk:0,def:2,mv:3,vis:2,hp:4,ret:1},
   cdm:{n:'해안 대함미사일',d:'g',atk:9,def:2,mv:4,vis:1,hp:6,ret:0},
   bmb:{n:'폭격기',d:'a',atk:9,def:3,mv:12,vis:2,hp:10,fuel:3},
   fG:{n:'지상장비 공장',d:'f',atk:0,def:4,mv:0,vis:1,hp:12,ret:0},
@@ -64,20 +65,20 @@ const isFac=u=>U[u.k].d==='f';
 const FACR=[['fG',1,2],['fM',3,2],['fA',0,13],['fS',5,16],['ref',2,16],['pwr',0,5],['pwr',3,13],['npp',0,15],['sub',1,5],['sub',2,14]];
 const SUB_R=6;
 /* munitions: national stockpile, batch = one purchase */
-const MU={sh:{n:'포탄',c:4,b:12},rk:{n:'유도로켓',c:7,b:4},bm:{n:'탄도미사일',c:10,b:2},cm:{n:'순항미사일',c:10,b:4},as:{n:'대함미사일',c:8,b:4},sm:{n:'지대공미사일',c:12,b:4},sr:{n:'단거리 대공탄',c:3,b:10},ib:{n:'요격미사일',c:14,b:3},aa:{n:'공대공미사일',c:7,b:6},ag:{n:'공대지 유도탄',c:6,b:6},ar:{n:'대레이더미사일',c:7,b:4},at:{n:'대전차미사일',c:4,b:6},tp:{n:'어뢰',c:7,b:4},dr:{n:'FPV 기체',c:3,b:8}};
+const MU={sh:{n:'포탄',c:4,b:12},rk:{n:'유도로켓',c:7,b:4},bm:{n:'탄도미사일',c:10,b:2},cm:{n:'순항미사일',c:10,b:4},as:{n:'대함미사일',c:8,b:4},sm:{n:'지대공미사일',c:12,b:4},sr:{n:'단거리 대공탄',c:3,b:10},ib:{n:'요격미사일',c:14,b:3},aa:{n:'공대공미사일',c:7,b:6},ag:{n:'공대지 유도탄',c:6,b:6},ar:{n:'대레이더미사일',c:7,b:4},at:{n:'대전차미사일',c:4,b:6},tp:{n:'어뢰',c:7,b:4},dr:{n:'FPV 기체',c:3,b:8},iq:{n:'요격드론',c:2,b:10}};
 /* 탄약 생산 시간(턴): 포탄·드론은 빠르고 요격·탄도·순항미사일은 느리다 */
-const MUT={sh:1,sr:1,dr:1,at:1,rk:2,ag:2,aa:2,ar:2,tp:2,as:2,sm:3,bm:3,cm:3,ib:4};
-const MU0={sh:30,rk:6,bm:10,cm:4,as:10,sm:16,sr:20,ib:6,aa:24,ag:16,ar:8,at:12,tp:8,dr:12};
+const MUT={sh:1,sr:1,dr:1,iq:1,at:1,rk:2,ag:2,aa:2,ar:2,tp:2,as:2,sm:3,bm:3,cm:3,ib:4};
+const MU0={sh:30,rk:6,bm:10,cm:4,as:10,sm:16,sr:20,ib:6,aa:24,ag:16,ar:8,at:12,tp:8,dr:12,iq:12};
 const ADVM=new Set(['ib','cm']);
-const MAG={spg:{sh:6},mlrs:{rk:2},msl:{bm:2},sam:{sm:4},shd:{sr:6},abm:{ib:4},ddg:{sm:6,as:4,tp:2},ffg:{sr:4,as:2,tp:3},ssk:{tp:4},hel:{at:2},atg:{at:3},fpv:{dr:4},cdm:{as:4},bmb:{cm:4}};
+const MAG={spg:{sh:6},mlrs:{rk:2},msl:{bm:2},sam:{sm:4},shd:{sr:6},abm:{ib:4},ddg:{sm:6,as:4,tp:2},ffg:{sr:4,as:2,tp:3},ssk:{tp:4},hel:{at:2},atg:{at:3},fpv:{dr:4},itc:{iq:6},cdm:{as:4},bmb:{cm:4}};
 const STM={aam:'aa',agm:'ag',arm:'ar',asm:'as'};
 const KMU={fire:'sh',msl:'bm',rkt:'rk',cm:'cm',torp:'tp',asw:'tp',atgm:'at',fpv:'dr'};
 /* oil: per takeoff (air), per move (vehicles, ships) */
 const OIL={ftr:1.5,ftrH:1.8,ftrS:1.8,eww:1.5,hel:.75,lm:0,uav:.45,aew:1.5,trn:1.5,tnk:2.25,bmb:3,arm:.6,ifv:.45,spg:.45,mlrs:.45,msl:.45,sam:.3,shd:.3,abm:.3,rdr:.3,jam:.3,dcy:.15,cp:.3,sup:.45,mnt:.45,cdm:.3,ddg:.9,ffg:.75,ssk:.45,usv:.15,lst:.75};
-const PROD={inf:'P',eng:'P',sof:'P',abn:'P',mar:'P',atg:'P',fpv:'P',arm:'G',ifv:'G',spg:'G',mlrs:'G',msl:'G',sam:'G',shd:'G',abm:'G',rdr:'G',jam:'G',dcy:'G',cp:'G',sup:'G',mnt:'G',cdm:'G',ftr:'A',ftrH:'A',ftrS:'A',eww:'A',hel:'A',uav:'A',aew:'A',tnk:'A',trn:'A',bmb:'A',ddg:'S',ffg:'S',ssk:'S',usv:'S',lst:'S',lm:'M'};
+const PROD={inf:'P',eng:'P',sof:'P',abn:'P',mar:'P',atg:'P',fpv:'P',itc:'P',arm:'G',ifv:'G',spg:'G',mlrs:'G',msl:'G',sam:'G',shd:'G',abm:'G',rdr:'G',jam:'G',dcy:'G',cp:'G',sup:'G',mnt:'G',cdm:'G',ftr:'A',ftrH:'A',ftrS:'A',eww:'A',hel:'A',uav:'A',aew:'A',tnk:'A',trn:'A',bmb:'A',ddg:'S',ffg:'S',ssk:'S',usv:'S',lst:'S',lm:'M'};
 const PF={G:'fG',A:'fA',S:'fS',M:'fM'},LINES={fG:2,fA:1,fS:1,fM:3};
 const PWD={fG:3,fA:3,fS:3,fM:3,ref:2};
-const ROSTER=[['inf',3,7],['inf',3,9],['inf',1,8],['arm',4,7],['arm',4,9],['eng',5,8],['spg',2,7],['msl',0,8],['sam',3,8],['shd',4,8],['rdr',0,7],['jam',2,9],['dcy',0,9],['cp',2,6],['sup',3,10],['wing',1,12],['mnt',1,11],['ftr',1,12],['ftr',1,12],['ftrH',1,12],['hel',1,12],['lm',1,12],['lm',1,12],['uav',1,12],['aew',1,12],['tnk',1,12],['ddg',4,17],['ffg',5,17],['ssk',4,19],['usv',3,17],['usv',6,18],['usv',7,19],['lst',4,16],['mar',4,16],['abm',2,10],['sof',7,4],['trn',1,12],['abn',1,12],['ifv',5,10],['mlrs',1,9],['atg',5,6],['fpv',4,10],['cdm',6,15],['bmb',1,12],['cp',0,10]];
+const ROSTER=[['inf',3,7],['inf',3,9],['inf',1,8],['arm',4,7],['arm',4,9],['eng',5,8],['spg',2,7],['msl',0,8],['sam',3,8],['shd',4,8],['rdr',0,7],['jam',2,9],['dcy',0,9],['cp',2,6],['sup',3,10],['wing',1,12],['mnt',1,11],['ftr',1,12],['ftr',1,12],['ftrH',1,12],['hel',1,12],['lm',1,12],['lm',1,12],['uav',1,12],['aew',1,12],['tnk',1,12],['ddg',4,17],['ffg',5,17],['ssk',4,19],['usv',3,17],['usv',6,18],['usv',7,19],['lst',4,16],['mar',4,16],['abm',2,10],['sof',7,4],['trn',1,12],['abn',1,12],['ifv',5,10],['mlrs',1,9],['atg',5,6],['fpv',4,10],['cdm',6,15],['bmb',1,12],['cp',0,10],['itc',3,6]];
 const AB=[1,12],PORT=[4,16];
 const EMIT=new Set(['sam','rdr','jam','dcy','aew','ddg','abm','eww']);
 const LOW=new Set(['hel','lm']);
@@ -85,12 +86,12 @@ const MAN=new Set(['inf','arm','eng','mar','abn','ifv']);
 const NOATK=new Set(['fG','fA','fS','fM','ref','pwr','npp','sub','site','dep','trn','abm','rdr','jam','dcy','cp','sup','wing','mnt','uav','aew','tnk','lst']);
 const STO={aam:'공대공',agm:'공대지',arm:'대레이더',asm:'공대함',tank:'연료탱크'};
 const LO={cap:['aam','aam','aam','tank'],strike:['aam','agm','agm','tank'],sead:['aam','arm','arm','tank'],mix:['aam','aam','agm','arm'],long:['aam','agm','tank','tank'],ship:['aam','asm','asm','tank']};
-const COST={inf:6,arm:16,eng:7,spg:8,msl:12,sam:18,shd:8,rdr:8,jam:6,dcy:1,cp:6,sup:5,mnt:5,abm:26,sof:9,abn:7,mar:7,ftr:14,ftrH:22,ftrS:24,eww:20,hel:12,lm:2,uav:5,aew:24,tnk:18,trn:12,ddg:30,ffg:18,ssk:24,usv:2,lst:14,wing:30,dep:15,site:0,ifv:11,mlrs:10,atg:5,fpv:4,cdm:12,bmb:30};
+const COST={inf:6,arm:16,eng:7,spg:8,msl:12,sam:18,shd:8,rdr:8,jam:6,dcy:1,cp:6,sup:5,mnt:5,abm:26,sof:9,abn:7,mar:7,ftr:14,ftrH:22,ftrS:24,eww:20,hel:12,lm:2,uav:5,aew:24,tnk:18,trn:12,ddg:30,ffg:18,ssk:24,usv:2,lst:14,wing:30,dep:15,site:0,ifv:11,mlrs:10,atg:5,fpv:4,itc:4,cdm:12,bmb:30};
 const UPKR={g:.03,a:.05,n:.04};
 /* 진지: 자동 참호(제자리 유지) + 공병 진지 구축 */
 const DIG_MAX=2,DIG_B=.12,FORT_MAX=3,FORT_B=.18,FORT_C=4;
 /* 병력: 유닛 생산 시 소모. 도시 인구에서 매 턴 동원 */
-const MPC={inf:4,mar:4,abn:4,eng:3,sof:2,atg:2,fpv:1,arm:3,ifv:3,spg:2,mlrs:1,msl:1,cdm:1,sam:2,shd:2,abm:2,rdr:1,jam:1,cp:2,sup:2,mnt:2,ftr:1,ftrH:1,ftrS:1,eww:1,bmb:1,hel:1,aew:1,tnk:1,trn:1,ddg:3,ffg:2,ssk:2,lst:2};
+const MPC={inf:4,mar:4,abn:4,eng:3,sof:2,atg:2,fpv:1,itc:1,arm:3,ifv:3,spg:2,mlrs:1,msl:1,cdm:1,sam:2,shd:2,abm:2,rdr:1,jam:1,cp:2,sup:2,mnt:2,ftr:1,ftrH:1,ftrS:1,eww:1,bmb:1,hel:1,aew:1,tnk:1,trn:1,ddg:3,ffg:2,ssk:2,lst:2};
 const MOB=[{n:'평시 모병',g:1,sup:0,inc:1},{n:'부분 동원',g:2.2,sup:.4,inc:.95},{n:'총동원',g:4,sup:1.2,inc:.85}];
 const mpGen=s=>{const e=state.eco[s];let g=0;for(const c of state.cities)if(c.o===s)g+=c.pop*.09*(1-c.dmg)*(c.home===s?1:.3);return Math.round(g*MOB[e.mob||0].g*10)/10};
 /* 해외 원조: 국제 여론 55 이상 자금, 65 이상 탄약, 80 이상 장비. 시간이 갈수록 감소 */
@@ -99,7 +100,7 @@ const aidFat=()=>Math.max(.3,1-state.turn/40);
 const BT=k=>U[k].d==='n'&&COST[k]>=18?5:k==='ftrS'||k==='abm'||k==='aew'||k==='bmb'?4:COST[k]<=7?1:COST[k]<=14?2:3; // 신규 생산이 아니라 예비 전력 재가동·전시 인도 기준
 const ADV=new Set(['ftrS','eww','aew','abm','ddg','ssk','bmb']);
 const BUILD={bab:{k:'wing',c:30,t:3,n:'비행장'},bdp:{k:'dep',c:15,t:2,n:'보급기지'},bfg:{k:'fG',c:40,t:8,n:'지상장비 공장'},bfm:{k:'fM',c:32,t:6,n:'탄약 공장'},bref:{k:'ref',c:35,t:8,n:'정유소'},bpw:{k:'pwr',c:30,t:6,n:'화력발전소'},bsub:{k:'sub',c:12,t:2,n:'변전소'}};
-const BUYG=['inf','atg','fpv','eng','sof','abn','mar','arm','ifv','spg','mlrs','msl','cdm','sam','shd','abm','rdr','jam','dcy','cp','sup','mnt'],BUYA=['ftr','ftrH','ftrS','eww','bmb','hel','lm','uav','aew','tnk','trn'],BUYN=['ffg','ddg','ssk','usv','lst'];
+const BUYG=['inf','atg','fpv','itc','eng','sof','abn','mar','arm','ifv','spg','mlrs','msl','cdm','sam','shd','abm','rdr','jam','dcy','cp','sup','mnt'],BUYA=['ftr','ftrH','ftrS','eww','bmb','hel','lm','uav','aew','tnk','trn'],BUYN=['ffg','ddg','ssk','usv','lst'];
 const INFP={npp:10,pwr:2,sub:1.5,ref:1.5};
 const CIVK={msl:1,fire:.8,ngf:.8,strike:.5,sead:.3,kami:.6,melee:.4,raid:.1,ssm:.6,rkt:.4,cm:.5,atgm:.2,fpv:.2};
 const UNM=new Set(['lm','usv','uav','dcy','site','fG','fA','fS','fM','ref','pwr','npp','sub']);
@@ -111,12 +112,12 @@ const LOT={ftr:{cap:LO.cap,strike:LO.strike,long:LO.long,ship:LO.ship},
 const LON={cap:'제공',strike:'공대지',sead:'대레이더',mix:'혼합',long:'장거리',ship:'공대함'};
 const SIG={_:'',sam:'방공 레이더',dcy:'방공 레이더',rdr:'탐색 레이더',jam:'재밍',aew:'공중 레이더',ddg:'함정 레이더',abm:'요격 레이더',eww:'공중 재밍'};
 const KIND={melee:'근접 공격',fire:'포격',msl:'미사일 타격',strike:'지상 공격',sead:'대레이더 공격',air:'공대공',sam:'요격',aaa:'대공 사격',kami:'자폭 공격',raid:'기습 공격',ssm:'대함 미사일',rkt:'정밀 로켓',cm:'순항미사일',atgm:'대전차 미사일',fpv:'FPV 드론 공격',torp:'어뢰 공격',asw:'대잠 공격',ngf:'함포 사격'};
-const PRIO={site:4,dep:6,ftrH:6,ftrS:7,eww:7,sof:3,abn:2,trn:6,abm:6,inf:1,arm:2,eng:2,spg:4,msl:6,sam:6,shd:4,rdr:5,jam:5,dcy:6,cp:7,sup:3,wing:7,mnt:4,ftr:4,uav:3,aew:7,hel:4,lm:2,mar:2,tnk:6,ddg:7,ffg:5,ssk:6,usv:2,lst:6,ifv:2,mlrs:6,atg:3,fpv:3,cdm:6,bmb:7,fG:7,fA:7,fS:6,fM:8,ref:8,pwr:6,npp:2,sub:6};
-const ENGA={fort:'진지 구축',mine:'지뢰 매설',clear:'지뢰 제거',bab:'비행장 건설',bdp:'보급기지 건설',load:'탑재',unload:'상륙',drop:'공수 강하',rep:'시설 복구',bfg:'공장 건설',bfm:'탄약공장 건설',bref:'정유소 건설',bpw:'발전소 건설',bsub:'변전소 건설'};
+const PRIO={site:4,dep:6,ftrH:6,ftrS:7,eww:7,sof:3,abn:2,trn:6,abm:6,inf:1,arm:2,eng:2,spg:4,msl:6,sam:6,shd:4,rdr:5,jam:5,dcy:6,cp:7,sup:3,wing:7,mnt:4,ftr:4,uav:3,aew:7,hel:4,lm:2,mar:2,tnk:6,ddg:7,ffg:5,ssk:6,usv:2,lst:6,ifv:2,mlrs:6,atg:3,fpv:3,itc:3,cdm:6,bmb:7,fG:7,fA:7,fS:6,fM:8,ref:8,pwr:6,npp:2,sub:6};
+const ENGA={fort:'진지 구축',mine:'지뢰 매설',clear:'지뢰 제거',bab:'비행장 건설',bdp:'보급기지 건설',load:'탑재',unload:'상륙',drop:'공수 강하',rep:'시설 복구',bfg:'공장 건설',bfm:'탄약공장 건설',bref:'정유소 건설',bpw:'발전소 건설',bsub:'변전소 건설',has:'엄체호 건설',smine:'기뢰 부설',sclr:'기뢰 제거'};
 const SAM_P={bmb:.5,ftrH:.3,ftrS:.12,eww:.3,trn:.6,tnk:.6,ftr:.35,hel:.5,lm:.55,uav:.7,aew:.6}; // 교전 1회당. 전투기는 자체 전자전·회피
 const SHD_P={bmb:.3,ftrH:.2,ftrS:.1,eww:.25,trn:.45,tnk:.4,hel:.7,lm:.8,uav:.6,ftr:.25,aew:.35};
 const SN={B:'청군',R:'홍군'};
-const ORD=['jam','dcy','aew','uav','eww','ftrS','ftrH','ftr','bmb','hel','lm','tnk','trn','sof','ssk','ddg','ffg','usv','lst','mlrs','msl','cdm','spg','fpv','atg','arm','ifv','inf','eng','mar','shd','sam','abm','rdr','cp','sup','mnt','dep','site','wing','fG','fA','fS','fM','ref','pwr','npp','sub'];
+const ORD=['jam','dcy','aew','uav','eww','ftrS','ftrH','ftr','bmb','hel','lm','tnk','trn','sof','ssk','ddg','ffg','usv','lst','mlrs','msl','cdm','spg','fpv','atg','arm','ifv','inf','eng','mar','shd','itc','sam','abm','rdr','cp','sup','mnt','dep','site','wing','fG','fA','fS','fM','ref','pwr','npp','sub'];
 const NG=ROSTER.filter(r=>U[r[0]].d==='g').length,NA=ROSTER.filter(r=>U[r[0]].d==='a').length,NN=ROSTER.length-NG-NA;
 const OOB=(()=>{const c={};for(const[k]of ROSTER)c[k]=(c[k]||0)+1;return Object.entries(c).map(([k,n])=>U[k].n+n).join(' ')})();
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -220,7 +221,7 @@ const wingOf=s=>state.units.find(u=>u.hp>0&&u.s===s&&u.k==='wing');
 const wings=s=>state.units.filter(u=>u.hp>0&&u.s===s&&u.k==='wing');
 const wingAt=(s,h)=>state.units.find(u=>u.hp>0&&u.s===s&&u.k==='wing'&&u.i===h);
 const isAB=(s,h)=>!!wingAt(s,h);
-const abase=(s,from)=>{const w=wings(s);if(!w.length)return -1;if(from==null)return w[0].i;let b=w[0];for(const x of w)if(dist(x.i,from)<dist(b.i,from))b=x;return b.i};
+const abase=(s,from)=>{let w=wings(s);if(!w.length)return -1;const op=w.filter(x=>!x.rw);if(op.length)w=op;if(from==null)return w[0].i;let b=w[0];for(const x of w)if(dist(x.i,from)<dist(b.i,from))b=x;return b.i};
 const cntSt=(u,t)=>(u.st||[]).filter(x=>x===t).length;
 const hasSt=(u,t)=>cntSt(u,t)>0;
 const useSt=(u,t)=>{const k=u.st.indexOf(t);if(k>=0)u.st.splice(k,1)};
@@ -242,7 +243,7 @@ const jamSet=memo(s=>{const js=state.units.filter(j=>isJ(j)&&j.s!==s),o=new Set(
 const jammed=u=>!u.ld&&jamSet(u.s).has(u.id);
 const jamCov=memo(s=>{const v=new Set();for(const j of state.units)if(isJ(j)&&j.s!==s)for(const h of within(j.i,JAM_R))v.add(h);return v});
 const jamAt=(s,h)=>jamCov(s).has(h);
-const ev=u=>jammed(u)?1:U[u.k].vis+(!isA(u)&&(state.m[u.i]==='h'||state.m[u.i]==='m')?1:0);
+const ev=u=>jammed(u)?1:Math.max(1,U[u.k].vis+(!isA(u)&&(state.m[u.i]==='h'||state.m[u.i]==='m')?1:0)-wx().v);
 const vision=memo(s=>{const v=new Set();for(const u of alive(s)){if(u.ld)continue;for(const j of within(u.i,ev(u)))v.add(j)}for(const c of state.cities)if(c.o===s){v.add(c.i);NB[c.i].forEach(j=>v.add(j))}return v});
 function radR(u,lw){
   if(!u.em||u.ld||u.hp<=0)return 0;const jm=jammed(u);
@@ -301,7 +302,7 @@ function updateSeen(){
     }
     for(const id in sn){const e=byId(id),g=sn[id];if(!e||e.hp<=0){delete sn[id];continue}if(g.now)continue;if(g.a?state.turn-g.t>=2:(v.has(g.i)&&!HID.has(state.m[g.i])))delete sn[id]}
   }
-  for(const mi of state.mines){const o=foe(mi.s);if(!mi.kn[o]&&state.units.some(x=>x.hp>0&&x.s===o&&x.k==='eng'&&dist(x.i,mi.i)<=1)){mi.kn[o]=1;ch=1;state.ev[o].push(`턴${state.turn} 공병이 적 지뢰 발견 @${lab(mi.i)}`)}}
+  for(const mi of state.mines){const o=foe(mi.s);if(!mi.kn[o]&&state.units.some(x=>x.hp>0&&x.s===o&&x.k===(isSM(mi)?'ffg':'eng')&&dist(x.i,mi.i)<=(isSM(mi)?2:1))){mi.kn[o]=1;ch=1;state.ev[o].push(`턴${state.turn} ${isSM(mi)?'호위함이 적 기뢰':'공병이 적 지뢰'} 발견 @${lab(mi.i)}`)}}
   if(ch)bump();
 }
 const canTrack=(z,a)=>(z.em&&dist(z.i,a.i)<=(a.k==='ftrS'?Math.floor(radR(z,low(a))/2):radR(z,low(a))))||(!jammed(z)&&airSeen(z.s,a));
@@ -316,7 +317,7 @@ const inSup=u=>isA(u)||isN(u)||u.k==='sof'||u.k==='wing'||supAt(u.s,u.i);
 function reachN(u){
   if(OIL[u.k]&&!oilOk(u))return{M:new Map([[u.i,{c:0,p:-1}]]),D:new Set(),noOil:1};
   const s=u.s,pc=j=>{const c=cityAt(j);return c&&c.port&&c.o===s},ok=j=>state.m[j]==='s'||pc(j);
-  const bl=new Set(visE(s).filter(e=>isN(e)).map(e=>e.i)),M=new Map([[u.i,{c:0,p:-1}]]),q=[u.i];
+  const bl=new Set([...visE(s).filter(e=>isN(e)).map(e=>e.i),...state.mines.filter(m=>m.s!==s&&m.kn[s]).map(m=>m.i)]),M=new Map([[u.i,{c:0,p:-1}]]),q=[u.i];
   while(q.length){const i=q.shift(),c=M.get(i).c;if(c>=U[u.k].mv)continue;for(const j of NB[i]){if(M.has(j)||!ok(j)||bl.has(j))continue;M.set(j,{c:c+1,p:i});q.push(j)}}
   const D=new Set();for(const j of M.keys())if(j!==u.i&&(pc(j)||!state.units.some(x=>x.hp>0&&x.s===s&&isN(x)&&x.i===j&&!(MOVING&&MOVING.has(x.id)))))D.add(j);
   return{M,D};
@@ -339,13 +340,13 @@ function reach(u){
   const fg=visE(u.s).filter(e=>!isA(e)),fa=new Set(fg.map(e=>e.i)),z=new Set();
   fg.forEach(e=>{if(MAN.has(e.k))NB[e.i].forEach(j=>z.add(j))});
   for(const m of state.mines)if(m.s!==u.s&&m.kn[u.s])fa.add(m.i);
-  const mv=U[u.k].mv,M=new Map([[u.i,{c:0,p:-1}]]),q=[[0,u.i]];
+  const mv=mvG(u),kz=kzSeen(u.s),M=new Map([[u.i,{c:0,p:-1,r:0}]]),q=[[0,u.i]];
   while(q.length){
     let bi=0;for(let k=1;k<q.length;k++)if(q[k][0]<q[bi][0])bi=k;
     const[c,i]=q.splice(bi,1)[0];
     if(c>M.get(i).c)continue;
     if(i!==u.i&&z.has(i)&&u.k!=='sof')continue;
-    for(const j of NB[i]){if(fa.has(j))continue;const nc=c+cost(u.k,state.m[j]);if(nc>mv)continue;const o=M.get(j);if(!o||nc<o.c){M.set(j,{c:nc,p:i});q.push([nc,j])}}
+    for(const j of NB[i]){if(fa.has(j))continue;const c0=cost(u.k,state.m[j]),nc=c+c0+(kz[j]>=KZ.slow&&u.k!=='sof'?1:0);if(nc>mv&&(c>0||c0>mv))continue;const o=M.get(j);if(!o||nc<o.c){M.set(j,{c:nc,p:i,r:M.get(i).r+kzP(kz[j],u)});q.push([nc,j])}}
   }
   const D=new Set();
   for(const j of M.keys())if(j!==u.i&&!state.units.some(x=>x.hp>0&&x.s===u.s&&isG(x)&&!x.cr&&x.i===j&&!(MOVING&&MOVING.has(x.id))))D.add(j);
@@ -355,16 +356,16 @@ function moveG(u,dest,R){
   if(isN(u))return moveN(u,dest,R);
   const p=[];for(let j=dest;j!==-1;j=R.M.get(j).p)p.unshift(j);
   const from=u.i;let note='';
-  const eg=i=>state.units.some(e=>e.hp>0&&e.s!==u.s&&isG(e)&&!e.cr&&e.i===i);
+  const vis=e=>!REC||sees(u.s,e),eg=i=>state.units.some(e=>e.hp>0&&e.s!==u.s&&isG(e)&&!e.cr&&e.i===i&&vis(e)); // 계획 중에는 보이는 적만 안다
   for(let k=1;k<p.length;k++){
     const nx=p[k];
     if(eg(nx)){note='숨은 적과 조우해 정지';break}
     u.i=nx;
-    const mi=state.mines.findIndex(m=>m.i===nx&&m.s!==u.s);
+    const mi=REC?-1:state.mines.findIndex(m=>m.i===nx&&m.s!==u.s);
     if(mi>=0){const m=state.mines[mi];state.mines.splice(mi,1);u.hp=Math.max(0,u.hp-3);note=`지뢰 폭발 3 피해${u.hp<=0?' → 손실':''}`;
       state.ev[m.s].push(`턴${state.turn} 아군 지뢰 @${lab(nx)} 폭발: 적 ${nm(m.s,u)}에 3 피해${u.hp<=0?' → 격파':''}`);
       state.ev[u.s].push(`턴${state.turn} 아군 ${u.id} @${lab(nx)} 적 지뢰에 3 피해${u.hp<=0?' → 손실':''}`);break}
-    if(k<p.length-1&&state.units.some(e=>e.hp>0&&e.s!==u.s&&MAN.has(e.k)&&dist(e.i,nx)===1)){note='적과 접촉해 정지';break}
+    if(k<p.length-1&&state.units.some(e=>e.hp>0&&e.s!==u.s&&MAN.has(e.k)&&dist(e.i,nx)===1&&vis(e))){note='적과 접촉해 정지';break}
   }
   let ix=p.indexOf(u.i);
   while(ix>0&&state.units.some(x=>x!==u&&x.hp>0&&isG(x)&&!x.cr&&x.i===u.i)){ix--;u.i=p[ix]}
@@ -385,6 +386,7 @@ function airBegin(u,dest){
   const from=u.i,bs=abase(u.s);
   if(u.ld&&(u.mt||bs<0))return{u,from,blk:1,note:bs<0?'비행단 상실, 이륙 불가':'정비·재무장 중, 이륙 불가',shots:[]};
   if(u.ld&&!oilOk(u))return{u,from,blk:1,note:'유류 부족, 이륙 불가',shots:[]};
+  if(u.ld&&dest!==u.i){if(wx().gnd&&SMALL.has(u.k))return{u,from,blk:1,note:`${wxName()}, 이륙 불가`,shots:[]};if(rwShut(u))return{u,from,blk:1,note:'활주로 파손, 이륙 불가',shots:[]}}
   if(u.ld&&dest!==u.i)useOil(u);
   return{u,from,p:airPath(u.i,dest,mvOf(u)-u.mp),k:0,fired:new Set(),shots:[],note:'',done:0};
 }
@@ -396,7 +398,7 @@ function airStep(m){
   const slow=SLOW.has(u.k);
   for(const z of alive(foe(u.s))){
     if(z.sh<=0||(m.fired.has(z.id)&&!(slow&&!m.fired.has(z.id+'#2'))))continue;
-    const ok=(z.k==='sam'||z.k==='ddg')&&mg(z,'sm')>0?dist(z.i,u.i)<=engR(u)&&canTrack(z,u):(z.k==='shd'||z.k==='ffg')&&mg(z,'sr')>0?dist(z.i,u.i)<=shdR(u):false;
+    const ok=(z.k==='sam'||z.k==='ddg')&&mg(z,'sm')>0?dist(z.i,u.i)<=engR(u)&&canTrack(z,u):(z.k==='shd'||z.k==='ffg')&&mg(z,'sr')>0?dist(z.i,u.i)<=shdR(u):itcOk(z,u);
     if(!ok)continue;
     m.fired.add(m.fired.has(z.id)?z.id+'#2':z.id);m.shots.push(adFire(z,u));if(u.hp<=0)break;
   }
@@ -427,11 +429,11 @@ function moveA(u,dest){
 
 /* ---------- combat ---------- */
 function adFire(z,a){
-  const isS=z.k==='sam'||z.k==='ddg',jm=isS&&jammed(z),lw=low(a);
-  const p=isS?(SAM_P[a.k]||.6)*(lw?.6:1)*(jm?.6:1):(SHD_P[a.k]||.4);
+  const isS=z.k==='sam'||z.k==='ddg',isI=z.k==='itc',jm=(isS||isI)&&jammed(z),lw=low(a);
+  const p=isS?(SAM_P[a.k]||.6)*(lw?.6:1)*(jm?.6:1):isI?(ICD[a.k]||0)*(jm?.6:1)*(.3+.7*wx().dr):(SHD_P[a.k]||.4);
   const hit=rnd()<p,d=hit?(isS?5+Math.floor(rnd()*3):3+Math.floor(rnd()*3)):0;
-  a.hp=Math.max(0,a.hp-d);z.sh--;useM(z,isS?'sm':'sr');z.rv=1;state.idf[a.s][z.id]=1;bump();
-  const res=hit?(a.hp<=0?'격추':`명중 ${d}`):'회피',w=U[z.k].n,vb=isS?'요격':'사격';
+  a.hp=Math.max(0,a.hp-d);z.sh--;useM(z,isS?'sm':isI?'iq':'sr');if(!isI){z.rv=1;state.idf[a.s][z.id]=1}bump();
+  const res=hit?(a.hp<=0?'격추':`명중 ${d}`):'회피',w=U[z.k].n,vb=isS?'요격':isI?'드론 요격':'사격';
   state.ev[z.s].push(`턴${state.turn} 아군 ${w} ${z.id}가 ${nm(z.s,a)} ${vb}: ${res}`);
   state.ev[a.s].push(`턴${state.turn} 적 ${w} ${z.id}(@${lab(z.i)})가 아군 ${a.id} ${vb}: ${res}${jm?' (아군 재밍 효과)':''}`);
   checkOver();
@@ -497,6 +499,7 @@ function atkKind(u,e,ai=u.i){
   if(moved&&u.k!=='cp'&&!cmdAt(u.s,ai))return null;
   if(u.k==='sam')return ea&&d<=engR(e)&&u.sh>0&&mg(u,'sm')>0&&canTrack(u,e)?'sam':null;
   if(u.k==='shd')return ea&&u.sh>0&&mg(u,'sr')>0&&d<=shdR(e)?'aaa':null;
+  if(u.k==='itc')return ea&&u.sh>0&&itcOk(u,e)?'aaa':null;
   if(ea||NOATK.has(u.k))return null;
   if(u.k==='spg')return!moved&&mg(u,'sh')>0&&supAt(u.s,ai)&&d>=RG.spg[0]&&d<=RG.spg[1]?'fire':null;
   if(u.k==='msl')return!moved&&mg(u,'bm')>0&&supAt(u.s,ai)&&d>=RG.msl[0]&&d<=RG.msl[1]?'msl':null;
@@ -514,15 +517,18 @@ const fortL=h=>(state.fort&&state.fort[h])||0;
 const digF=e=>isG(e)&&!isFac(e)&&!e.ld&&U[e.k].mv>0?(1+DIG_B*digL(e))*(1+FORT_B*fortL(e.i)):1;
 /* 산업시설은 크고 분산돼 있어 원거리 타격 몇 발로 무너지지 않는다. 지상군 점령·특수부대 기습은 그대로 */
 const FACD=.35,FACK=new Set(['msl','cm','rkt','strike','kami','fpv','fire','ngf']);
+/* 근접전: 방어 측이 먼저 자리를 잡고 쏜다. 공격 위력 a, 반격 계수 r */
+const MEL={a:.85,r:3.2};
 function resolve(a,e,kind,ai=a.i,rf=1,rr=1){
-  const tm=state.m[e.i],dU=e.ld?2:U[e.k].def,se=str(e);
+  const tm=state.m[e.i],dU=e.ld?2*shelt(e):U[e.k].def,se=str(e);
   let A=(kind==='ngf'?5:kind==='asw'?7:kind==='ssm'?8:kind==='raid'?(MAN.has(e.k)?3:8):U[a.k].atk)*str(a),sup=0;
   if(isG(a)&&!supAt(a.s,ai))A*=.7;
-  if(kind==='melee'){if(a.k==='arm'&&(tm==='f'||tm==='c'||tm==='u'))A*=.75;sup=state.units.filter(x=>x.hp>0&&x.s===a.s&&x!==a&&(x.k==='inf'||x.k==='arm')&&dist(x.i,e.i)===1).length;A*=1+Math.min(3,sup)*.15}
+  if(kind==='melee'){A*=MEL.a;if(a.k==='arm'&&(tm==='f'||tm==='c'||tm==='u'))A*=.75;sup=state.units.filter(x=>x.hp>0&&x.s===a.s&&x!==a&&(x.k==='inf'||x.k==='arm')&&dist(x.i,e.i)===1).length;A*=1+Math.min(3,sup)*.15}
   if(a.k==='hel'&&e.k==='arm')A*=1.3;
   if(kind==='strike'&&isF(a)&&(a._sv!=null?a._sv:cntSt(a,'agm')>=2))A*=1.6; // 2발 동시 투하
   if((kind==='msl'||kind==='rkt')&&a._sv)A*=1.6;
   if(FACK.has(kind)&&isFac(e))A*=FACD;
+  A*=wpnMod(a,e,kind);
   if(kind==='atgm')A*=VEH.has(e.k)?1.8:.5;
   if((kind==='fire'||kind==='rkt')&&(e.k==='arm'||e.k==='ifv'))A*=e.k==='arm'?.6:.8;
   if(a.k==='ifv'&&kind==='melee'&&e.k==='arm')A*=1.2;
@@ -530,7 +536,7 @@ function resolve(a,e,kind,ai=a.i,rf=1,rr=1){
   const d=Math.max(1,Math.round(3*A/D*rf));let r=0;
   if(e.hp-d>0){
     const s2=str({k:e.k,hp:e.hp-d});
-    if((kind==='melee'||kind==='raid'&&MAN.has(e.k))&&!e.ld){const ra='ret'in U[e.k]?U[e.k].ret:U[e.k].atk;if(ra>0)r=Math.max(0,Math.round(2*ra*s2/(U[a.k].def*str(a)*T[state.m[ai]].d)*rr))}
+    if((kind==='melee'||kind==='raid'&&MAN.has(e.k))&&!e.ld){const ra='ret'in U[e.k]?U[e.k].ret:U[e.k].atk;if(ra>0)r=Math.max(0,Math.round((kind==='melee'?MEL.r:2)*ra*s2/(U[a.k].def*str(a)*T[state.m[ai]].d)*rr))}
     if(kind==='air'&&isF(e))r=Math.max(0,Math.round(2*6*s2/(5*str(a))*rr));
   }
   return{d,r,sup};
@@ -573,6 +579,8 @@ function fight(a,e,kind){
     const r=duel2(a,e);a.fi=1;bump();updateSeen();return r;
   }
   if(kind==='fpv'&&(jamAt(a.s,e.i)||alive(e.s).some(z=>z.k==='shd'&&mg(z,'sr')>0&&dist(z.i,e.i)<=1))&&rnd()<.5){a.fi=1;a.mv=1;bump();state.ev[a.s].push(`턴${state.turn} 아군 FPV 드론 ${a.id}: 적 전자전·대드론 방어에 무력화`);return{kind,d:0,r:0,kill:false,lost:false,ex:'적 전자전·대드론 방어에 무력화'}}
+  if((kind==='fpv'||kind==='kami')&&wx().dr<1&&rnd()>wx().dr){a.fi=1;if(!isA(a))a.mv=1;if(a.k==='lm')a.hp=0;bump();const t=`${wxName()}에 드론 실패`;state.ev[a.s].push(`턴${state.turn} 아군 ${a.id}: ${t}`);return{kind,d:0,r:0,kill:false,lost:false,ex:t}}
+  if(kind==='fpv'){const z=itcVsFpv(e);if(z){a.fi=1;a.mv=1;state.ev[a.s].push(`턴${state.turn} 아군 FPV 드론 ${a.id}: 적 요격 드론에 격추`);state.ev[z.s].push(`턴${state.turn} 아군 요격드론팀 ${z.id}: 적 FPV 드론 격추`);return{kind,d:0,r:0,kill:false,lost:false,icp:z.id,ex:'요격 드론에 격추'}}}
   if(kind==='msl'||kind==='ssm'||kind==='rkt'||kind==='cm'){
     if(kind==='msl'||kind==='rkt'){a.rv=1;state.idf[e.s][a.id]=1}
     // 방어된 표적에는 2발 연사(포대 일제 사격). 발마다 따로 요격된다
@@ -586,6 +594,7 @@ function fight(a,e,kind){
   }
   if(a.k==='usv'){const ds=alive(e.s).filter(z=>(z.k==='ddg'||z.k==='ffg')&&z.sh>0&&dist(z.i,a.i)<=1).slice(0,2);for(const z of ds){z.sh--;z.rv=1;const ok=rnd()<.45;state.ev[z.s].push(`턴${state.turn} 아군 ${U[z.k].n} ${z.id} 근접 방어로 적 무인수상정 사격: ${ok?'격파':'실패'}`);if(ok){a.hp=0;a.fi=1;bump();state.ev[a.s].push(`턴${state.turn} 아군 무인수상정 ${a.id} → ${nm(a.s,e)}: ${z.id} 근접 방어에 격파`);checkOver();updateSeen();return{kind,d:0,r:0,kill:false,lost:true,ex:`${z.id} 근접 방어에 격파`}}}}
   const x=resolve(a,e,kind,a.i,.8+.4*rnd(),.8+.4*rnd());x.d=Math.min(x.d,e.hp);delete a._sv;
+  if(GPSK[kind]&&(kind!=='strike'||isF(a))&&!isN(e)&&jamAt(a.s,e.i))ex=(ex?ex+' · ':'')+'GPS 교란으로 위력 감소';
   e.hp=Math.max(0,e.hp-x.d);a.hp=Math.max(0,a.hp-x.r);a.fi=1;if(!isA(a))a.mv=1;
   if(kind==='kami')a.hp=0;
   if(kind==='raid'){a.rv=1;state.idf[e.s][a.id]=1}
@@ -594,6 +603,7 @@ function fight(a,e,kind){
   if(e.hp<=0)state.idf[a.s][e.id]=1;
   civHit(a,e,kind);
   if(isFac(e)&&x.d>0)infraHit(a,e);
+  if(e.k==='wing'&&x.d>0){const t=abHit(a,e,x.d,kind);if(t)ex=(ex?ex+' · ':'')+t}
   if(e.hp<=0&&e.car){const c=byId(e.car);if(c){c.hp=0;c.cr=null;for(const x of[a.s,e.s])state.ev[x].push(`턴${state.turn} ${U[e.k].n} ${e.id} 손실, 탑재한 ${c.id}(${U[c.k].n})도 손실`)}e.car=null}
   bump();
   const seenA=sees(e.s,a),tail=`${x.d} 피해${x.r?`, 반격 ${x.r}`:''}`;
@@ -609,7 +619,7 @@ function fight(a,e,kind){
 function checkOver(){if(state.over)return;for(const s of['B','R'])if(!state.units.some(u=>u.hp>0&&u.s===s&&MAN.has(u.k))){state.over={w:foe(s),how:`${SN[s]} 기동 부대 전멸`};return}}
 function baseU(id,s,k,i,x={}){
   const mz={};for(const t in MAG[k]||{})mz[t]=MAG[k][t];
-  const u={id,s,k,hp:U[k].hp,i,mv:0,fi:0,mp:0,em:['sam','rdr','dcy','aew','ddg','abm'].includes(k)?1:0,rv:0,sh:k==='abm'?3:['sam','shd','ddg','ffg'].includes(k)?2:0,fu:U[k].fuel||0,ld:U[k].d==='a'?1:0,mz,gs:k==='tnk'?4:0,car:null,cr:null,mn:k==='eng'?3:0,sig:'',pt:0,cg:k==='mnt'?3:0,mt:0,rx:0,nl:null,lo:null,st:null,...x};
+  const u={id,s,k,hp:U[k].hp,i,mv:0,fi:0,mp:0,em:['sam','rdr','dcy','aew','ddg','abm'].includes(k)?1:0,rv:0,sh:k==='abm'||k==='itc'?3:['sam','shd','ddg','ffg'].includes(k)?2:0,fu:U[k].fuel||0,ld:U[k].d==='a'?1:0,mz,gs:k==='tnk'?4:0,car:null,cr:null,mn:k==='eng'?3:SMN[k]||0,sig:'',pt:0,cg:k==='mnt'?3:0,mt:0,rx:0,nl:null,lo:null,st:null,...x};
   return u;
 }
 function mkUnit(s,k,i,x={}){
@@ -647,13 +657,13 @@ const grid=(s,h)=>facs(s,'sub').some(b=>dist(b.i,h)<=SUB_R);
 const priceU=(s,k)=>Math.round(COST[k]*pm(s));
 const priceM=(s,t)=>Math.round(MU[t].c*pm(s));
 const OILIMP={c:14,n:12},CYB={c:10};
-const priceX=(s,k)=>k.startsWith('mob:')?0:k==='oil'?Math.round(OILIMP.c*pm(s)):k==='cyb'?Math.round(CYB.c*pm(s)):k.startsWith('mu:')?priceM(s,k.slice(3)):priceU(s,k);
-const nameX=k=>k.startsWith('mob:')?MOB[+k.slice(4)].n:k==='oil'?'원유 수입':k==='cyb'?'사이버 작전':k.startsWith('mu:')?`${MU[k.slice(3)].n} ×${MU[k.slice(3)].b}`:U[k].n;
+const priceX=(s,k)=>k.startsWith('mob:')?0:k.startsWith('cov:')?COV.c:k==='oil'?Math.round(OILIMP.c*pm(s)):k==='cyb'?Math.round(CYB.c*pm(s)):k.startsWith('mu:')?priceM(s,k.slice(3)):priceU(s,k);
+const nameX=k=>k.startsWith('mob:')?MOB[+k.slice(4)].n:k.startsWith('cov:')?`침투 드론: ${COVN[k.slice(4)]}`:k==='oil'?'원유 수입':k==='cyb'?'사이버 작전':k.startsWith('mu:')?`${MU[k.slice(3)].n} ×${MU[k.slice(3)].b}`:U[k].n;
 function blockade(s){
   if(!isSea()){const h=hubOf(s);if(h<0)return 1;return cityAt(h).dmg>.6||state.units.some(x=>x.hp>0&&x.s!==s&&MAN.has(x.k)&&!x.cr&&dist(x.i,h)<=2)?1:0} // 내륙: 철도 거점이 부서지거나 적이 2칸 안
   const p=portOf(s);if(p<0)return 1;const en=state.units.some(x=>x.hp>0&&x.s!==s&&(x.k==='ddg'||x.k==='ffg'||x.k==='ssk')&&dist(x.i,p)<=3),own=state.units.some(x=>x.hp>0&&x.s===s&&(x.k==='ddg'||x.k==='ffg')&&dist(x.i,p)<=3);return en&&!own?1:0}
 function factoryFor(s,k){
-  if(k==='oil'||k==='cyb')return null;
+  if(k==='oil'||k==='cyb'||k.startsWith('cov:'))return null;
   const ty=k.startsWith('mu:')?'M':PROD[k];if(!ty||ty==='P')return null;
   const fs=facs(s,PF[ty]);if(!fs.length)return undefined;
   const load=f=>state.q[s].filter(q=>q.f===f.id).length/LINES[f.k]-(grid(s,f.i)?0:5)+(f.hp<U[f.k].hp/2?1:0);
@@ -664,6 +674,7 @@ function canBuy(s,k){
   const e=state.eco[s],pr=priceX(s,k);
   if(k==='oil'){if(hubOf(s)<0)return isSea()?'항구 없음':'철도 거점 없음';if(e.blk)return isSea()?'해상 봉쇄':'철도 차단';if(e.intl<20)return'전면 제재: 원유 금수';}
   else if(k==='cyb'){if(state.cyU&&state.cyU[s]===state.turn)return'이번 턴 이미 실행';}
+  else if(k.startsWith('cov:')){if(!COVN[k.slice(4)])return'없는 작전';const l=covLeft(s);if(l>0)return`준비 중: ${l}턴 뒤 가능`}
   else if(k.startsWith('mob:')){const x=+k.slice(4);if(!MOB[x])return'없는 동원 단계';if(x===(e.mob||0))return'현재 단계';return''}
   else if(k.startsWith('mu:')){const t=k.slice(3);if(!MU[t])return'없는 탄약';if(sanc(s)&&ADVM.has(t))return'국제 제재로 수입 부품 불가';if(!facs(s,'fM').length)return'탄약 공장 없음';}
   else{
@@ -686,13 +697,14 @@ function buy(s,k){
   if(REC)(REC.$buy??=[]).push(k);
   if(k.startsWith('mob:')){const x=+k.slice(4),up=x>(e.mob||0);e.mob=x;if(up)e.sup=Math.max(0,e.sup-(x===2?4:2));const txt=`동원 단계: ${MOB[x].n}${up?` · 발표 충격 지지도 -${x===2?4:2}`:''}`;state.pev.push({s,pol:txt});return{txt}}
   if(MPC[k])e.mp=Math.round((e.mp-MPC[k])*10)/10;
+  if(k.startsWith('cov:'))(state.covU??={})[s]=state.turn;
   if(k==='cyb'){
     (state.cyU??={})[s]=state.turn;const o=state.eco[foe(s)];let txt='사이버 작전: ';
     if(rnd()<.55){o.cy=2;txt+=`${SN[foe(s)]} 전력망 교란 성공(2턴간 발전 -40%)`}else txt+='실패';
     if(rnd()<.3){e.intl=Math.max(0,e.intl-3);txt+=' · 배후 발각, 국제 여론 -3'}
     state.pev.push({s,pol:txt});return{txt:`${txt} (${pr})`};
   }
-  const f=factoryFor(s,k),t=k==='oil'?1:k.startsWith('mu:')?MUT[k.slice(3)]:BT(k);
+  const f=factoryFor(s,k),t=k==='oil'?1:k.startsWith('cov:')?COV.t:k.startsWith('mu:')?MUT[k.slice(3)]:BT(k);
   const q={k,f:f?f.id:null,t,t0:t};if(PROD[k]==='P')q.at=pCity(s).i;
   state.q[s].push(q);
   return{txt:`${nameX(k)} 주문 (${pr}${pm(s)>1?` · 제재 할증 ×${pm(s)}`:''} · ${t}턴${f?` · ${U[f.k].n} ${f.id}`:''})`};
@@ -730,7 +742,8 @@ function economy(){
         const eff=(grid(s,f.i)?e.pr:0)*(f.hp>=U[f.k].hp/2?1:.5)*pt;q.t=Math.round((q.t-eff)*100)/100;
       }else q.t=Math.round((q.t-pt)*100)/100;
       if(q.t>1e-6)continue;
-      if(q.k==='oil'){e.oil+=OILIMP.n;oi+=OILIMP.n;q.done=1;state.pev.push({s,pol:`원유 ${OILIMP.n} 도입`});continue}
+      if(q.k==='oil'){const k=oilCut(s),n=Math.round(OILIMP.n*k);e.oil+=n;oi+=n;q.done=1;state.pev.push({s,pol:`원유 ${n} 도입${k<1?` (항구 주변 기뢰로 ${Math.round((1-k)*100)}% 감소)`:''}`});continue}
+      if(q.k.startsWith('cov:')){q.done=1;covRun(s,q.k.slice(4));continue}
       if(q.k.startsWith('mu:')){const t=q.k.slice(3);e.mu[t]+=MU[t].b;q.done=1;state.pev.push({s,pol:`생산 완료: ${MU[t].n} ${MU[t].b}발 (재고 ${e.mu[t]})`});continue}
       const from=q.f?byId(q.f).i:q.at,h=spawnAt(s,q.k,from);if(h<0){q.t=0;continue}
       const u=mkUnit(s,q.k,h);state.units.push(u);q.done=1;state.pev.push({s,pol:`생산 완료: ${u.id} ${U[q.k].n} @${lab(h)}`});
@@ -770,7 +783,7 @@ function economy(){
     if(e.sup<=0&&!state.over)state.over={w:foe(s),how:`${SN[s]} 정부 붕괴(지지도 0) · 정전 수용`};
   }
 }
-const MUSE={sh:['spg'],rk:['mlrs'],bm:['msl'],cm:['bmb'],as:['ddg','ffg','cdm'],sm:['sam','ddg'],sr:['shd','ffg'],ib:['abm'],at:['atg','hel'],tp:['ddg','ffg','ssk'],dr:['fpv']};
+const MUSE={sh:['spg'],rk:['mlrs'],bm:['msl'],cm:['bmb'],as:['ddg','ffg','cdm'],sm:['sam','ddg'],sr:['shd','ffg'],ib:['abm'],at:['atg','hel'],tp:['ddg','ffg','ssk'],dr:['fpv'],iq:['itc']};
 function muNeed(s){
   const n={};for(const t in MU)n[t]=0;
   for(const u of alive(s)){for(const t in MAG[u.k]||{})n[t]+=MAG[u.k][t];if(isF(u)){n.aa+=3;n.ag+=u.k==='eww'?0:2;n.ar+=1;n.as+=.5}}
@@ -808,6 +821,7 @@ function aiBuy(s,sty){
   if(n('shd')<P.nShd)want.push('shd');
   if(n('atg')<P.nAtg&&en.some(x=>x.k==='tnk'||x.k==='arm'||x.k==='ifv'||!idd(s,x)))want.push('atg');
   if(n('fpv')<P.nFpv)want.push('fpv');
+  if(n('itc')<(P.nItc||0))want.push('itc');
   if(en.some(x=>isN(x)&&x.k!=='usv')&&n('ffg')+n('ddg')+n('cdm')<2)want.push(A?'ffg':'cdm');
   const enS=en.filter(x=>isN(x)&&x.k!=='usv').length;
   if(enS&&n('usv')<Math.min(3,enS))want.push('usv');
@@ -819,6 +833,7 @@ function aiBuy(s,sty){
   if(man<P.manCap&&e.m>P.fill)want.push(...FILLK[P.fillK]);
   let cnt=0;const seen=new Set();
   for(const k of want){if(cnt>=P.maxBuy)break;if(seen.has(k))continue;seen.add(k);const f=factoryFor(s,k);if(f&&state.q[s].filter(q=>q.f===f.id).length>=LINES[f.k]+1)continue;if(tryB(k))cnt++}
+  {const k=aiCov(s,P);if(k)tryB(k)}
   if(e.m>P.cybM&&state.turn%3===0&&state.eco[foe(s)].cy<=0)tryB('cyb');
   return done;
 }
@@ -847,19 +862,22 @@ function arm(u){
 function upkeep(s){
   const o=foe(s);
   for(const u of alive(s)){
-    if(u.k==='site'){u.bl--;if(u.bl<=0){const k=u.bt;u.k=k;u.hp=U[k].hp;if(k==='wing'){u.pt=2;state.m[u.i]='a';state.mapv++}else if(isFac(u)){state.m[u.i]='i';state.mapv++}state.pev.push({s,pol:`${U[k].n} 완공 @${lab(u.i)}`})}continue}
-    if(u.k==='wing'){u.pt=Math.min(8,(u.pt||0)+(u.hp>=U.wing.hp/2?2:1))} // 기지 자체 정비 능력
+    if(u.k==='site'){u.bl--;if(u.bl<=0){const k=u.bt;u.k=k;u.hp=U[k].hp;u.hs=0;if(k==='wing'){u.pt=2;state.m[u.i]='a';state.mapv++}else if(isFac(u)){state.m[u.i]='i';state.mapv++}state.pev.push({s,pol:`${U[k].n} 완공 @${lab(u.i)}`})}continue}
+    if(u.k==='wing'){u.pt=Math.min(8,(u.pt||0)+(u.hp>=U.wing.hp/2&&!u.dis?2:1))} // 기지 자체 정비 능력
     if(isFac(u)){if(state.turn%2===0&&u.hp<U[u.k].hp)u.hp++;continue}
     if(u.k==='mnt'){const w=wings(s).find(x=>dist(x.i,u.i)<=1)||null;if(w&&u.cg>0){w.pt=Math.min(8,w.pt+u.cg);state.ev[s].push(`턴${state.turn} 정비 트럭 ${u.id}: 부품 ${u.cg}개 하역 → 비행단 ${w.pt}개`);u.cg=0}if(u.cg<3&&(state.cities.some(c=>c.o===s&&dist(c.i,u.i)<=1)||state.units.some(d=>d.hp>0&&d.s===s&&d.k==='dep'&&dist(d.i,u.i)<=1))){u.cg=3;state.ev[s].push(`턴${state.turn} 정비 트럭 ${u.id}: 부품 3개 적재`)}}
-    if(isN(u)){const c=cityAt(u.i);if(c&&c.port&&c.o===s){const g=reload(u);if(g)state.ev[s].push(`턴${state.turn} 아군 ${u.id} 항구 재보급 (${g})`);u.hp=Math.min(U[u.k].hp,u.hp+2)}}
+    if(isN(u)){const c=cityAt(u.i);if(c&&c.port&&c.o===s){const g=reload(u);if(g)state.ev[s].push(`턴${state.turn} 아군 ${u.id} 항구 재보급 (${g})`);u.hp=Math.min(U[u.k].hp,u.hp+2);if(SMN[u.k])u.mn=SMN[u.k]}}
     else if(!isA(u)){
+      const kl=u.k==='sof'?0:kzTrue(s)[u.i],hot=kl>=KZ.slow;
+      if(kl>0&&U[u.k].mv>0){kzHit(u,.5/(1+digL(u)*.6+fortL(u.i)*.6));if(u.hp<=0)continue}
+      if(hot&&MAG[u.k]&&rnd()<.5){if(Object.keys(MAG[u.k]).some(t=>mg(u,t)<MAG[u.k][t]))state.ev[s].push(`턴${state.turn} 아군 ${u.id} 드론 위협으로 재보급 실패`)}else
       if(MAG[u.k]&&inSup(u)){const g=reload(u);if(g)state.ev[s].push(`턴${state.turn} 아군 ${u.id} 재보급 (${g})`)}
-      if(!u.mv&&!u.fi&&inSup(u)){const c=cityAt(u.i),adj=state.units.some(e=>e.hp>0&&e.s===o&&isG(e)&&!e.cr&&dist(e.i,u.i)===1),h=c&&c.o===s?2:adj?0:1;u.hp=Math.min(U[u.k].hp,u.hp+h)}
+      if(!u.mv&&!u.fi&&!hot&&inSup(u)){const c=cityAt(u.i),adj=state.units.some(e=>e.hp>0&&e.s===o&&isG(e)&&!e.cr&&dist(e.i,u.i)===1),h=c&&c.o===s?2:adj?0:1;u.hp=Math.min(U[u.k].hp,u.hp+h)}
     }
     else if(u.ld||isAB(s,u.i)){
       if(!u.ld){u.ld=1;u.mt=1}
       const w=wingAt(s,u.i);
-      if(u.mt&&w&&(u.mt===2||w.pt>0)){
+      if(u.mt&&w&&!(w.rw>0&&!SMALL.has(u.k))&&(u.mt===2||w.pt>0)){
         const full=u.mt===1;if(full)w.pt--;
         u.mt=0;if(u.nl){u.lo=u.nl;u.nl=null}let miss=0;if(u.lo){for(const x of u.st||[])if(STM[x])state.eco[s].mu[STM[x]]++;const r=arm(u);u.st=r.st;miss=r.miss}
         const g=reload(u);u.gs=u.k==='tnk'?4:0;u.fu=fuelMax(u);if(full)u.hp=Math.min(U[u.k].hp,u.hp+3);
@@ -868,8 +886,9 @@ function upkeep(s){
     }
     else{useOil(u,.5);const tk=u.k!=='tnk'&&alive(s).find(t=>t.k==='tnk'&&air(t)&&t.gs>0&&dist(t.i,u.i)<=2);if(tk){tk.gs--;state.ev[s].push(`턴${state.turn} 공중급유기 ${tk.id}가 ${u.id} 급유 (남은 ${tk.gs})`)}else u.fu--;if(u.fu<0){u.hp=0;state.ev[s].push(`턴${state.turn} 아군 ${u.id}(${U[u.k].n}) 연료 고갈로 추락`)}}
     if(isG(u)&&U[u.k].mv>0&&!u.cr){if(u.dI===u.i)u.dg=Math.min(DIG_MAX,(u.dg||0)+1);else u.dg=0;u.dI=u.i}
-    u.mv=u.fi=u.mp=0;
+    u.mv=u.fi=u.mp=0;u.ni=0;u.kzd=0;
   }
+  for(const w of wings(s))if(w.rw>0){w.rw--;if(!w.rw)state.ev[s].push(`턴${state.turn} 비행장 ${w.id} 활주로 복구`)}
 }
 function c2Tick(){
   state.c2??={B:0,R:0};state.cpN??={};
@@ -894,16 +913,16 @@ function endTurn(){
   for(const c of state.cities)if(c.o&&c.kind!=='town')state.vp[c.o]+=c.hq?2:1;
   if(state.turn>=MAXT){const b=state.vp.B,r=state.vp.R;state.over={w:'D',how:`${MAXT}턴 장기전 · 휴전(무승부) · 승점 ${b} : ${r}`,lead:b>r?'B':r>b?'R':'D'};return}
   state.turn++;
-  for(const z of state.units){if(z.hp<=0)continue;if(['sam','shd','ddg','ffg'].includes(z.k))z.sh=2;if(z.k==='abm')z.sh=3;z.rx=0;z.gn=0}
+  for(const z of state.units){if(z.hp<=0)continue;if(['sam','shd','ddg','ffg'].includes(z.k))z.sh=2;if(z.k==='abm'||z.k==='itc')z.sh=3;z.rx=0;z.gn=0}
   bump();updateSeen();
 }
 function sandbox(){const{log,...r}=state;const c=JSON.parse(JSON.stringify(r));c.log=log;return c}
 /* 규칙 AI 파라미터: 스타일별 기본값 + 에이전트별 덮어쓰기 */
 const PDEF={
   A:{adv:1.6,terr:6,thr:1.5,atkM:1.6,city:14,hqDef:8,infDef:2,cmdP:1,supP:1.5,airRisk:4,airThr:2,lmThr:12,mslThr:12,strM:1,teamThr:4,civA:.8,civI:2,spgHold:0,samAgg:1,airIdle:1,
-     pres:0,reserve:6,muR:.8,manCap:12,fill:50,maxBuy:3,nSpg:2,nMlrs:2,nMsl:3,nSam:2,nShd:2,nAtg:2,nFpv:2,nLm:2,ftrX:1,nEww:1,nBmb:1,bmbM:70,cybM:45,fillK:0,oilLo:45,facW:0,facCap:0,nCp:2,ftrCap:6,mobLo:8,mobHi:40,mobSup:50,fortThr:9,digStay:1,focus:1.2,focusF:4,dead:8,deadT:10,deadX:0,nav:1},
+     pres:0,reserve:6,muR:.8,manCap:12,fill:50,maxBuy:3,nSpg:2,nMlrs:2,nMsl:3,nSam:2,nShd:2,nAtg:2,nFpv:2,nLm:2,ftrX:1,nEww:1,nBmb:1,bmbM:70,cybM:45,fillK:0,oilLo:45,facW:0,facCap:0,nCp:2,ftrCap:6,mobLo:8,mobHi:40,mobSup:50,fortThr:9,digStay:1,focus:1.2,focusF:4,dead:8,deadT:10,deadX:0,nav:1,kz:8,night:1,nItc:1,covM:60,shel:1,dis:0,abW:10,gps:0,smn:1},
   D:{adv:1.1,terr:12,thr:3,atkM:1,city:14,hqDef:16,infDef:4,cmdP:2,supP:1.5,airRisk:7,airThr:4,lmThr:16,mslThr:16,strM:1.3,teamThr:6,civA:1.6,civI:5,spgHold:1,samAgg:0,airIdle:0,
-     pres:45,reserve:6,muR:.8,manCap:14,fill:50,maxBuy:3,nSpg:2,nMlrs:1,nMsl:2,nSam:2,nShd:2,nAtg:3,nFpv:2,nLm:2,ftrX:0,nEww:0,nBmb:0,bmbM:70,cybM:999,fillK:1,oilLo:45,facW:0,facCap:0,nCp:2,ftrCap:5,mobLo:12,mobHi:45,mobSup:45,fortThr:4,digStay:3,focus:0,focusF:0,dead:5,deadT:6,deadX:0,nav:1}
+     pres:45,reserve:6,muR:.8,manCap:14,fill:50,maxBuy:3,nSpg:2,nMlrs:1,nMsl:2,nSam:2,nShd:2,nAtg:3,nFpv:2,nLm:2,ftrX:0,nEww:0,nBmb:0,bmbM:70,cybM:999,fillK:1,oilLo:45,facW:0,facCap:0,nCp:2,ftrCap:5,mobLo:12,mobHi:45,mobSup:45,fortThr:4,digStay:3,focus:0,focusF:0,dead:5,deadT:6,deadX:0,nav:1,kz:12,night:1,nItc:2,covM:90,shel:2,dis:1,abW:6,gps:1,smn:1}
 };
 const FILLK=[['arm','ifv'],['inf','atg'],['ifv','spg'],['arm','mlrs'],['inf','fpv']];
 let AP=null;
@@ -985,7 +1004,9 @@ function* groundPulse(items){
       }
       if(last&&state.units.some(x=>x!==u&&x.hp>0&&x.s===u.s&&same(u,x,nx)&&x.i===nx)){if(++m.wait>2){m.done=1;m.notes.push('목표 칸에 아군, 정지')}continue}
       u.i=nx;m.k++;
+      if(isN(u)&&navMine(u,m.notes)){m.done=1;continue}
       if(isG(u)){
+        {const t=kzHit(u);if(t){m.notes.push(t);if(u.hp<=0){m.done=1;continue}}}
         const mi=state.mines.findIndex(q=>q.i===nx&&q.s!==u.s);
         if(mi>=0){const q=state.mines[mi];state.mines.splice(mi,1);u.hp=Math.max(0,u.hp-3);m.notes.push(`지뢰 폭발 3 피해${u.hp<=0?' → 손실':''}`);
           state.ev[q.s].push(`턴${state.turn} 아군 지뢰 @${lab(nx)} 폭발: 적 ${nm(q.s,u)}에 3 피해${u.hp<=0?' → 격파':''}`);
@@ -1020,6 +1041,7 @@ function* resolveGen(P){
   const lists={B:L('B'),R:L('R')};
   const inter=f=>{const a=lists[ini[0]].filter(f),b=lists[ini[1]].filter(f),o=[];for(let k=0;k<Math.max(a.length,b.length);k++){if(a[k])o.push(a[k]);if(b[k])o.push(b[k])}return o};
   const ok=u=>u.hp>0&&!u.cr&&!state.over;
+  for(const{u,o}of inter(x=>x.o.ni||'dis'in x.o)){if(!ok(u))continue;const r={s:u.s,u:u.id,k:u.k};if(o.ni)setNi(u,1,r);if('dis'in o)setDis(u,o.dis,r);if('dis'in o&&r.act||r.err)yield r}
   for(const{u,o}of inter(x=>'em'in x.o||x.o.lo||x.o.nl)){if(!ok(u))continue;const r={s:u.s,u:u.id,k:u.k};if('em'in o)setEm(u,o.em,r);if(o.lo&&u.ld){const x=setLoadout(u,o.lo);r.act=x.txt;r.err=x.err}if(o.nl&&u.ld&&u.mt)u.nl=o.nl;if(r.em||r.act||r.err)yield r}
   {const ms=[];for(const{u,o}of inter(x=>isA(x.u)&&x.o.mv!=null)){if(!ok(u))continue;const m=airBegin(u,o.mv);if(m.blk){yield{s:u.s,u:u.id,k:u.k,err:m.note};continue}ms.push(m)}yield*airPulse(ms,'mv')}
   yield*groundPulse(inter(x=>!isA(x.u)&&x.o.mv!=null).filter(x=>ok(x.u)&&!x.u.mv));
@@ -1059,16 +1081,18 @@ function engOpts(u,ty){
   const s=u.s,hs=[u.i,...NB[u.i]],gu=i=>state.units.some(x=>x.hp>0&&isG(x)&&!x.cr&&x.i===i),land=h=>!['w','s'].includes(state.m[h]);
   if(u.k==='trn'){if(ty==='load')return u.ld&&!u.car?[u.i,...NB[u.i]].filter(h=>state.units.some(x=>x.hp>0&&x.s===s&&!x.cr&&(x.k==='abn'||x.k==='sof')&&!x.mv&&x.i===h)):[];if(ty==='drop')return!u.ld&&u.car?dropHexes(u).filter(h=>airSup(s,h).ok):[];return[]}
   if(u.k==='lst'){if(ty==='load')return u.car?[]:hs.filter(h=>land(h)&&state.units.some(x=>x.hp>0&&x.s===s&&!x.cr&&MAN.has(x.k)&&!x.mv&&x.i===h));if(ty==='unload')return u.car?NB[u.i].filter(h=>land(h)&&!gu(h)):[];return[]}
-  if(u.k!=='eng'||ty==='load'||ty==='unload')return[];
+  if(SMN[u.k])return smineOpts(u,ty);
+  if(u.k==='wing')return ty==='has'&&(u.hs||0)<HAS_MAX&&state.eco[s].m>=HAS_C?[u.i]:[];
+  if(u.k!=='eng'||ty==='load'||ty==='unload'||ty==='has'||ty==='smine'||ty==='sclr')return[];
   if(ty==='bab'||ty==='bdp'){const b=BUILD[ty];if(state.eco[s].m<b.c)return[];return hs.filter(h=>!['w','s','c','v'].includes(state.m[h])&&!NOBLD.has(state.m[h])&&(state.m[h]!=='a'||!state.units.some(x=>x.hp>0&&x.k==='wing'&&x.i===h))&&!gu(h)&&(h===u.i?false:true)&&sideOf(h)!==foe(s))}
   if(BUILD[ty]&&ty!=='bab'&&ty!=='bdp'){const b=BUILD[ty];if(state.eco[s].m<b.c)return[];const st=h=>state.units.some(x=>x.hp>0&&(isFac(x)||['site','wing','dep'].includes(x.k))&&x.i===h);return hs.filter(h=>h!==u.i&&!['w','s','c','v','a','b'].includes(state.m[h])&&!NOBLD.has(state.m[h])&&!st(h)&&!gu(h)&&sideOf(h)===s&&!visP(s).some(x=>MAN.has(x.k)&&dist(x.i,h)<=3))}
   if(ty==='fort'){state.fort??={};return state.eco[s].m<FORT_C?[]:hs.filter(h=>land(h)&&state.m[h]!=='b'&&state.m[h]!=='e'&&fortL(h)<FORT_MAX&&!state.units.some(x=>x.hp>0&&x.s!==s&&isG(x)&&x.i===h))}
-  if(ty==='rep')return state.eco[s].m<4?[]:hs.filter(h=>state.units.some(x=>x.hp>0&&x.s===s&&(isFac(x)||x.k==='wing'||x.k==='dep')&&x.i===h&&x.hp<U[x.k].hp));
+  if(ty==='rep')return state.eco[s].m<4?[]:hs.filter(h=>state.units.some(x=>x.hp>0&&x.s===s&&(isFac(x)||x.k==='wing'||x.k==='dep')&&x.i===h&&(x.hp<U[x.k].hp||x.rw>0)));
   if(ty==='mine')return u.mn>0?hs.filter(h=>land(h)&&!state.mines.some(m=>m.i===h&&(m.s===s||m.kn[s]))&&!state.units.some(x=>x.hp>0&&x.s!==s&&!isA(x)&&x.i===h&&sees(s,x))):[];
-  if(ty==='clear')return hs.filter(h=>state.mines.some(m=>m.i===h&&(m.s===s||m.kn[s])));
+  if(ty==='clear')return hs.filter(h=>land(h)&&state.mines.some(m=>m.i===h&&(m.s===s||m.kn[s])));
   return[];
 }
-const engCan=u=>(u.k==='eng'||u.k==='lst'||u.k==='trn')&&u.hp>0&&!u.fi&&(!u.mv||inCmd(u));
+const engCan=u=>(u.k==='eng'||SMN[u.k]||u.k==='wing'||u.k==='lst'||u.k==='trn')&&u.hp>0&&!u.fi&&(!u.mv||inCmd(u));
 function engDo(u,ty,h){
   if(!ENGA[ty])return{err:`작업 종류 오류 ${ty}`};
   if(h<0)return{err:'작업 위치 오류'};
@@ -1077,9 +1101,12 @@ function engDo(u,ty,h){
   if(!engOpts(u,ty).includes(h)){if(ty==='drop'&&u.k==='trn'&&!u.ld&&u.car&&dropHexes(u).includes(h))return{err:`${lab(h)} 공수 강하 불가 — 공중 장악 안 됨: ${airSup(u.s,h).why.join(', ')}`};return{err:`${lab(h)} ${ENGA[ty]} 불가`}}
   const s=u.s,o=foe(s);let txt=`${ENGA[ty]} @${lab(h)}`;
   if(ty==='fort'){state.fort[h]=fortL(h)+1;state.eco[s].m-=FORT_C;state.mapv++;txt+=` (진지 ${state.fort[h]}단계, ${FORT_C} 지출)`}
+  else if(ty==='has'){u.hs=(u.hs||0)+1;state.eco[s].m-=HAS_C;txt+=` (${u.hs}단계, ${HAS_C} 지출)`}
+  else if(ty==='smine'){state.mines.push({i:h,s,kn:{[s]:1}});u.mn--;txt+=` (남은 기뢰 ${u.mn})`}
+  else if(ty==='sclr'){const n=state.mines.length;state.mines=state.mines.filter(m=>!(m.i===h&&(m.s===s||m.kn[s])));txt+=` (${n-state.mines.length}개)`}
   else if(ty==='mine'){state.mines.push({i:h,s,kn:{[s]:1}});u.mn--;txt+=` (남은 지뢰 ${u.mn})`}
   else if(ty==='clear'){const n=state.mines.length;state.mines=state.mines.filter(m=>!(m.i===h&&(m.s===s||m.kn[s])));txt+=` (${n-state.mines.length}개)`}
-  else if(ty==='rep'){const f=state.units.find(x=>x.hp>0&&x.s===s&&(isFac(x)||x.k==='wing'||x.k==='dep')&&x.i===h&&x.hp<U[x.k].hp);const d=Math.min(4,U[f.k].hp-f.hp);f.hp+=d;state.eco[s].m-=4;txt+=` ${U[f.k].n} +${d} (4 지출)`}
+  else if(ty==='rep'){const f=state.units.find(x=>x.hp>0&&x.s===s&&(isFac(x)||x.k==='wing'||x.k==='dep')&&x.i===h&&(x.hp<U[x.k].hp||x.rw>0));const d=Math.min(4,U[f.k].hp-f.hp);f.hp+=d;if(f.rw){f.rw=0;txt+=' 활주로 복구'}state.eco[s].m-=4;txt+=` ${U[f.k].n} +${d} (4 지출)`}
   else if(BUILD[ty]){const b=BUILD[ty];state.eco[s].m-=b.c;const t=state.m[h]==='a'?2:b.t;state.units.push(mkUnit(s,'site',h,{bt:b.k,bl:t}));txt+=` (${b.c} 지출, ${t}턴 뒤 완공)`;state.ev[s].push(`턴${state.turn} ${b.n} 착공 @${lab(h)}`)}
   else if(ty==='load'){const x=state.units.find(y=>y.hp>0&&y.s===s&&!y.cr&&(u.k==='trn'?(y.k==='abn'||y.k==='sof'):MAN.has(y.k))&&!y.mv&&y.i===h);x.cr=u.id;x.i=u.i;u.car=x.id;txt+=` ${x.id}(${U[x.k].n})`}
   else if(ty==='unload'||ty==='drop'){const x=byId(u.car);x.cr=null;u.car=null;x.i=h;x.mv=1;x.fi=1;txt+=` ${x.id}(${U[x.k].n})`;const c=cityAt(h);if(c&&c.o!==s){c.o=s;txt+=` · ${c.n} 점령`;if(c.hq&&c.hq!==s)state.over={w:s,how:`${SN[c.hq]} 본부 점령`}}for(const y of[s,o])state.ev[y].push(`턴${state.turn} ${y===s?'아군':'적'} ${ty==='drop'?'공수 강하':'상륙'}: ${y===s?x.id:'적 부대'} @${lab(h)}`)}
@@ -1095,7 +1122,7 @@ const ownJam=(s,i)=>alive(s).some(j=>j.k==='jam'&&j.em&&dist(j.i,i)<=JAM_R);
 function mdef(s,e){const ps=[];for(const z of visP(s)){const d=dist(z.i,e.i);if(z.k==='abm'&&d<=ICP.ABR)ps.push([z.id,ICP.abm]);else if(z.k==='sam'&&d<=3)ps.push([z.id,ICP.sam]);else if(z.k==='ddg'&&d<=3)ps.push([z.id,ICP.sam]);else if((z.k==='shd'||z.k==='ffg')&&d<=1)ps.push([z.id,ICP[z.k]])}for(const g of ghosts(s))if(!g.a&&g.k==='sam'&&dist(g.i,e.i)<=3)ps.push([g.sig||g.id,ICP.sam]);ps.sort((a,b)=>b[1]-a[1]);const t=ps.slice(0,ICP.max);return{ids:ps.map(x=>x[0]),pass:t.reduce((a,x)=>a*(1-x[1]),1)}}
 function threats(s,lw){
   const o=[];
-  for(const e of visP(s))if(['sam','shd','ddg','ffg'].includes(e.k))o.push({id:e.id,i:e.i,k:e.k==='ddg'?'sam':e.k==='ffg'?'shd':e.k,w:1,g:0});
+  for(const e of visP(s))if(['sam','shd','ddg','ffg'].includes(e.k)||lw&&e.k==='itc')o.push({id:e.id,i:e.i,k:e.k==='ddg'?'sam':e.k==='ffg'||e.k==='itc'?'shd':e.k,w:1,g:0});
   for(const g of ghosts(s))if(!g.a&&['sam','shd','ddg','ffg'].includes(g.k))o.push({id:g.sig||g.id,i:g.i,k:g.k==='ddg'?'sam':g.k==='ffg'?'shd':g.k,w:.8,g:1,t:g.t});
   for(const z of o){if(z.k==='sam'){z.r=lw?RG.samLow:RG.sam;if(lw)z.w*=.6;if(ownJam(s,z.i))z.w*=.6}else{z.r=2;z.w*=lw?1.2:.5}}
   return o;
@@ -1120,6 +1147,7 @@ function decideG(u,sty){
     const thr=gThreat(u,h,fg);sc-=thr*P.thr;
     if(!cmdAt(s,h))sc-=P.cmdP;
     if(!supAt(s,h))sc-=P.supP;
+    sc-=kzCost(P,u,R,h);
     let at=null;
     if(inC)for(const e of fgN){if(dist(e.i,h)>1||atkKind(u,e,h)!=='melee')continue;const x=resolve(u,e,'melee',h);const val=x.d*2-x.r*1.6+PRIO[e.k]+(x.d>=e.hp?12+PRIO[e.k]*2:0);if(!at||val>at.val)at={e,val}}
     if(at&&at.val>0)sc+=at.val*P.atkM;else at=null;
@@ -1131,6 +1159,7 @@ function decideG(u,sty){
 function meleeBest(u){let tg=null,bv=0;for(const e of visP(u.s)){if(atkKind(u,e)!=='melee')continue;const x=resolve(u,e,'melee'),val=x.d*2-x.r*1.6+PRIO[e.k]+(x.d>=e.hp?12:0);if(val>bv){bv=val;tg=e}}return tg}
 function actG(u,sty,out,notes){
   const d=decideG(u,sty),from=u.i;
+  aiNight(u,d.R,d.h,d.at);if(u.ni)notes.push('야간 이동');
   if(d.h!==u.i){const m=moveG(u,d.h,d.R);out.mv=`${lab(m.from)}→${lab(m.to)}`;if(m.note)notes.push(m.note);if(m.cap)notes.push(m.cap)}
   if(state.over||u.hp<=0)return;
   let tg=d.at&&atkKind(u,RU(d.at.e))==='melee'?d.at.e:null;
@@ -1138,7 +1167,7 @@ function actG(u,sty,out,notes){
   if(tg){const x0=resolve(u,tg,'melee'),e=RU(tg);out.at={t:tid(u.s,e),...fight(u,e,'melee')};out.why=`${ptag(tg)} 타격 (예상 ${x0.d}${x0.r?`, 반격 ${x0.r}`:''}${x0.sup?`, 지원 ${x0.sup}`:''})`}
   if(!out.why)out.why=d.why||(d.h===from?(d.thr>2?'위협 커서 현 위치 고수':'현 위치 유지·회복'):T[state.m[d.h]].d>1.2?`${T[state.m[d.h]].n} 거점 확보`:'목표 도시로 전진');
 }
-const WANT={mlrs:4,cdm:6,abm:6,spg:3,msl:5,sam:5,shd:3,rdr:5,jam:3,dcy:3,cp:5,sup:4,eng:3,mnt:4};
+const WANT={itc:2,mlrs:4,cdm:6,abm:6,spg:3,msl:5,sam:5,shd:3,rdr:5,jam:3,dcy:3,cp:5,sup:4,eng:3,mnt:4};
 function decideSup(u){
   const s=u.s,R=reach(u),fg=visP(s).filter(e=>!air(e)),pos=[...fg.filter(e=>MAN.has(e.k)||e.k==='spg').map(e=>e.i),...ghosts(s).filter(g=>!g.a&&MAN.has(g.k)).map(g=>g.i)];
   const own=alive(s).filter(x=>MAN.has(x.k)),ehq=base(foe(s)),hq=base(s),gr=alive(s).filter(x=>!isA(x)&&x!==u);
@@ -1151,6 +1180,7 @@ function decideSup(u){
     sc-=Math.abs(dist(h,ehq)-(fr+want-1))*(pos.length?.6:1.5);
     if(u.k==='sam')sc+=gr.filter(x=>dist(x.i,h)<=3).length*.6;
     if(u.k==='shd')sc+=gr.filter(x=>dist(x.i,h)<=2&&x.k!=='sam').length*.8;
+    if(u.k==='itc')sc+=gr.filter(x=>dist(x.i,h)<=2&&x.k!=='itc').length*.8;
     if(u.k==='rdr'&&sams.some(x=>dist(x.i,h)<=2))sc+=2;
     if(u.k==='dcy'&&sams.length){const d=Math.min(...sams.map(x=>dist(x.i,h)));sc+=d>=2&&d<=4?2:d<2?-2:0}
     if(u.k==='abm')sc+=gr.filter(x=>dist(x.i,h)<=ICP.ABR).reduce((a,x)=>a+PRIO[x.k]*.12,0)-(gr.some(x=>x.k==='abm'&&dist(x.i,h)<3)?3:0);
@@ -1162,13 +1192,13 @@ function decideSup(u){
     if(!cmdAt(s,h))sc-=1;
     if((u.k==='spg'||u.k==='msl')&&!supAt(s,h))sc-=6;
     sc+=(T[state.m[h]].d-1)*4;
-    sc-=gThreat(u,h,fg)*2;
+    sc-=gThreat(u,h,fg)*2+kzCost(AP||PDEF.A,u,R,h);
     if(h===u.i)sc+=.6;
     if(!best||sc>best.sc)best={h,sc};
   }
   return{h:best.h,R};
 }
-function supMove(u,out,notes){if(u.mv||u.hp<=0)return false;const d=decideSup(u);if(d.h===u.i)return false;const m=moveG(u,d.h,d.R);out.mv=`${lab(m.from)}→${lab(m.to)}`;if(m.note)notes.push(m.note);if(m.cap)notes.push(m.cap);return true}
+function supMove(u,out,notes){if(u.mv||u.hp<=0)return false;const d=decideSup(u);if(d.h===u.i)return false;aiNight(u,d.R,d.h,0);const m=moveG(u,d.h,d.R);out.mv=`${lab(m.from)}→${lab(m.to)}`;if(m.note)notes.push(m.note);if(m.cap)notes.push(m.cap);return true}
 function setEm(u,w,out){w=w?1:0;if(u.em===w)return;u.em=w;if(REC)ord(u.id).em=w;bump();updateSeen();out.em=u.k==='jam'?(w?'재밍 켬':'재밍 끔'):(w?'방사 켬':'방사 끔')}
 function actSpg(u,sty,out,notes){
   let best=null;
@@ -1198,12 +1228,17 @@ function actShd(u,sty,out,notes){
   if(tg.length&&(sty==='A'||u.sh>=2||low(tg[0]))){const e=tg[0];out.at={t:e.id,...fight(u,e,'aaa')};out.why=`${nm(s,e)} 대공 사격`;return}
   supMove(u,out,notes);out.why='기동 부대 대공 엄호'+(out.mv?' 위치로 이동':'');
 }
+function actItc(u,sty,out,notes){
+  const s=u.s,tg=visE(s).filter(e=>atkKind(u,e)==='aaa').sort((a,b)=>ICD[b.k]-ICD[a.k]||a.hp-b.hp)[0];
+  if(tg){out.at={t:tg.id,...fight(u,tg,'aaa')};out.why=`${nm(s,tg)} 드론 요격`;return}
+  supMove(u,out,notes);out.why='자폭·정찰 드론 요격 대기';
+}
 function actRdr(u,sty,out,notes){setEm(u,sty==='A'||u.hp>3,out);supMove(u,out,notes);out.why=u.em?'공중·대포병 감시 유지':'손상 커서 방사 중지, 은폐'}
 function actJam(u,sty,out,notes){
   supMove(u,out,notes);
   const s=u.s,es=[...visP(s).map(e=>({i:e.i,k:e.k,em:e.em})),...ghosts(s).map(g=>({i:g.i,k:g.k,em:0}))].filter(e=>dist(e.i,u.i)<=JAM_R);
-  setEm(u,es.some(e=>e.em||e.k==='sam')||es.length>=(sty==='A'?1:2),out);
-  out.why=u.em?`재밍: 반경 3 안 적 ${es.length}개 영향`:'주변 적 없음, 은폐';
+  setEm(u,es.some(e=>e.em||e.k==='sam')||es.length>=(sty==='A'?1:2)||!!(AP&&AP.gps&&alive(s).filter(x=>x!==u&&!air(x)&&PRIO[x.k]>=6&&dist(x.i,u.i)<=JAM_R).length>=2),out);
+  out.why=u.em?es.length?`재밍: 반경 3 안 적 ${es.length}개 영향`:'GPS 교란으로 아군 보호':'주변 적 없음, 은폐';
 }
 function actDcy(u,sty,out,notes){setEm(u,1,out);supMove(u,out,notes);out.why='방공포 신호 위장'+(out.mv?', 그럴듯한 위치로 이동':'')}
 function actAbm(u,sty,out,notes){const s=u.s,rOn=alive(s).some(r=>(r.k==='rdr'||r.k==='aew')&&r.em&&!r.ld&&!jammed(r));setEm(u,sty==='A'||!rOn||jammed(u),out);supMove(u,out,notes);const n=alive(s).filter(x=>!isA(x)&&x!==u&&dist(x.i,u.i)<=ICP.ABR).length;out.why=`${u.em?'요격 레이더 방사':'무방사(데이터링크)'} · 반경 ${ICP.ABR} 아군 ${n}개 미사일 방어 · 요격탄 ${u.sh}/3`}
@@ -1283,7 +1318,7 @@ function actMnt(u,sty,out,notes){
   if(best.h!==u.i){const m=moveG(u,best.h,R);out.mv=`${lab(m.from)}→${lab(m.to)}`;if(m.note)notes.push(m.note)}
   out.why=u.cg>0?`부품 ${u.cg}개 싣고 비행단으로 (비행단 ${w.pt}개)`:'부품 적재하러 도시로';
 }
-function actWing(u,sty,out){const n=alive(u.s).filter(x=>isA(x)&&x.ld&&x.mt).length;out.why=`정비 부품 ${u.pt}개 · 정비 대기 ${n}대`}
+function actWing(u,sty,out){aiWing(u,out);const n=alive(u.s).filter(x=>isA(x)&&x.ld&&x.mt).length;out.why=`정비 부품 ${u.pt}개 · 정비 대기 ${n}대`}
 function actAir(u,sty,out,notes){
   if(u.k==='eww'&&!u.em)setEm(u,1,out);
   const s=u.s,bs=abase(s,u.i),A=sty==='A',lw=low(u),ts=threats(s,lw),ehq=base(foe(s));
@@ -1294,6 +1329,8 @@ function actAir(u,sty,out,notes){
   const lead=alive(s).filter(x=>MAN.has(x.k)).sort((a,b)=>dist(a.i,ehq)-dist(b.i,ehq))[0];
   if(u.ld){
     if(bs<0){out.why='비행단 상실, 이륙 불가';return}
+    if(!u.mt&&rwShut(u)){out.why='활주로 복구 대기';return}
+    if(!u.mt&&wx().gnd&&SMALL.has(u.k)){out.why=`${wxName()}, 비행장 대기`;return}
     if(u.mt){if(isF(u)){u.nl=[...aiLoadout(u,sty)];if(REC)ord(u.id).nl=u.nl;out.why=`정비 중 · 다음 무장 ${LON[loKey(u,u.nl)]||loTxt(u.nl)}`}else out.why='정비 중';return}
   }
   if(isF(u)&&u.ld&&!u.mt&&u.k!=='eww'){ // 비행장 대기 중 임무가 바뀌면 무장 교체(한 턴)
@@ -1379,6 +1416,7 @@ function actShip(u,sty,out,notes){
     if(pt>=0){let bh=u.i,bv=-1e9;for(const h of[u.i,...R.D]){const v=-dist(h,pt)*3-shipThreat(u,h);if(v>bv){bv=v;bh=h}}doMove(bh)}
     out.why=dry?'탄 소진, 모항으로 재보급':'손상, 모항으로 수리';return;
   }
+  if(SMN[u.k]&&aiMine(u,out,sty))return;
   let best=null;
   if(u.k!=='lst')for(const h of[u.i,...R.D]){
     for(const e of visP(s)){
@@ -1396,7 +1434,7 @@ function actShip(u,sty,out,notes){
   else if(es.length&&u.k!=='lst'){const t=es.filter(e=>e.k!=='ssk').sort((a,b)=>dist(a.i,u.i)-dist(b.i,u.i))[0];if(t){goal=t.i;gw='적 함정 접근'}}
   let bh=u.i,bv=-1e9;
   for(const h of[u.i,...R.D]){const want=u.k==='ddg'||u.k==='ffg'?1:u.k==='ssk'?1:3;const v=-Math.abs(dist(h,goal)-want)*1.5-shipThreat(u,h)*(u.k==='ssk'?.3:A?.8:1.4)+(h===u.i?.3:0);if(v>bv){bv=v;bh=h}}
-  doMove(bh);out.why=gw;
+  doMove(bh);out.why=gw;if(SMN[u.k]&&u.hp>0)aiMine(u,out,sty);
 }
 function actLst(u,sty,out,notes){
   const s=u.s,o=foe(s),R=reach(u),pt=portOf(s);
@@ -1467,7 +1505,7 @@ const seadOn=s=>!!(AP&&AP.deadT&&state.turn<=AP.deadT&&visP(s).some(e=>e.k==='sa
 const seadPkg=s=>alive(s).filter(u=>isF(u)&&!u.mt&&!u.fi&&u.hp>U[u.k].hp/2&&(hasSt(u,'arm')||hasSt(u,'agm'))).length;
 /* 방공망 제압(DEAD): 적 방공이 살아 있는 동안 지대공·요격·레이더를 먼저 친다 */
 const DEADK={sam:1,abm:1,rdr:.8,shd:.5,ddg:.6};
-const deadV=(s,e)=>{const w=DEADK[e.k];if(!w||!AP||!AP.dead)return 0;return AP.dead*w*(threats(s,false).some(z=>z.k==='sam')?1:.4)};
+const deadV=(s,e)=>{if(e.k==='wing'&&AP&&AP.abW)return RU(e).rw?0:AP.abW;const w=DEADK[e.k];if(!w||!AP||!AP.dead)return 0;return AP.dead*w*(threats(s,false).some(z=>z.k==='sam')?1:.4)};
 /* 방공망 포화 일제 사격: 표적을 지키는 적 요격 가능 횟수보다 많은 미사일·로켓을 한 턴에 몰아 쏜다.
    싼 로켓이 먼저 요격탄을 소진시키고 탄도미사일이 통과한다. */
 function icpShots(s,e){let n=0;const v=visP(s); // 적 잔탄은 모르므로 만재로 가정
@@ -1517,7 +1555,7 @@ function actTeam(u,sty,out,notes,kind){
 }
 function ruleAct(u,sty){
   const out={u:u.id,k:u.k,why:''},notes=[];
-  const f={inf:actG,arm:actG,eng:actEng,spg:actSpg,msl:actMsl,sam:actSam,shd:actShd,rdr:actRdr,jam:actJam,dcy:actDcy,cp:actCp,sup:actSup,mnt:actMnt,wing:actWing,dep:(u,s,o)=>{o.why='보급·생산 거점'},site:(u,s,o)=>{o.why=`${U[u.bt].n} 건설 중 · ${u.bl}턴 남음`},abm:actAbm,sof:actSof,abn:actG,ifv:actG,mlrs:(u,s,o,n)=>actStrike(u,s,o,n,'rkt',12),cdm:(u,s,o,n)=>actStrike(u,s,o,n,'ssm',8),atg:(u,s,o,n)=>actTeam(u,s,o,n,'atgm'),fpv:(u,s,o,n)=>actTeam(u,s,o,n,'fpv'),trn:actTrn,usv:actShip,mar:actG,ddg:actShip,ffg:actShip,ssk:actShip,lst:actLst}[u.k]||actAir;
+  const f={inf:actG,arm:actG,eng:actEng,spg:actSpg,msl:actMsl,sam:actSam,shd:actShd,itc:actItc,rdr:actRdr,jam:actJam,dcy:actDcy,cp:actCp,sup:actSup,mnt:actMnt,wing:actWing,dep:(u,s,o)=>{o.why='보급·생산 거점'},site:(u,s,o)=>{o.why=`${U[u.bt].n} 건설 중 · ${u.bl}턴 남음`},abm:actAbm,sof:actSof,abn:actG,ifv:actG,mlrs:(u,s,o,n)=>actStrike(u,s,o,n,'rkt',12),cdm:(u,s,o,n)=>actStrike(u,s,o,n,'ssm',8),atg:(u,s,o,n)=>actTeam(u,s,o,n,'atgm'),fpv:(u,s,o,n)=>actTeam(u,s,o,n,'fpv'),trn:actTrn,usv:actShip,mar:actG,ddg:actShip,ffg:actShip,ssk:actShip,lst:actLst}[u.k]||actAir;
   f(u,sty,out,notes);
   out.note=notes.join(', ');
   return out;

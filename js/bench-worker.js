@@ -1,5 +1,5 @@
 /* 벤치마크 워커: 엔진을 독립 실행. 메시지 {type:'init',custom:[{name,code}]} / {type:'job',id,a,b,seed} */
-importScripts('engine.js','maps.js','agents.js');
+importScripts('engine.js','maps.js','modern.js','agents.js');
 self.onmessage=ev=>{
   const m=ev.data;
   if(m.type==='init'){
