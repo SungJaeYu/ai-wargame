@@ -9,7 +9,7 @@ if(!isMainThread){
     ctx.__j=j;
     try{
       run(`for(const [k,c] of Object.entries(__j.cands))AGENTS[k]={n:k,plan:s=>planAI(s,c.base,c.p)}`);
-      const r=run(`WG.play(__j.a,__j.b,__j.seed)`);
+      const r=run(`WG.play(__j.a,__j.b,__j.seed,undefined,'mix')`);
       parentPort.postMessage({id:j.id,winner:r.winner,vp:r.vp,how:r.how,side:r.side});
     }catch(e){parentPort.postMessage({id:j.id,err:String(e.message||e)})}
   });

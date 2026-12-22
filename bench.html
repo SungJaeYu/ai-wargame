@@ -23,6 +23,7 @@
     <div class="row">
       <label class="fld"><span class="lb">대진당 경기 수 (진영 교대 포함)</span><input id="nG" type="number" min="1" max="200" value="6"></label>
       <label class="fld"><span class="lb">시작 시드</span><input id="seed0" type="number" value="1"></label>
+      <label class="fld"><span class="lb">맵</span><select id="mapS"></select></label>
       <label class="fld"><span class="lb">병렬 워커</span><input id="nW" type="number" min="1" max="16"></label>
     </div>
     <label class="chk"><input id="mirror" type="checkbox" checked> 같은 에이전트끼리 대전 포함</label>
@@ -68,12 +69,13 @@
   <section class="card wide doc">
     <h2>환경 API (Gym 형식)</h2>
     <p>브라우저·Node 어디서나 <code>js/engine.js</code> + <code>js/agents.js</code>를 로드하면 전역 <code>WG</code>가 생긴다. 턴은 동시 진행(WEGO): 양측 명령을 모은 뒤 한 번에 판정한다.</p>
-<pre>const o = WG.reset(seed)          // {B: obs, R: obs}
+<pre>const o = WG.reset(seed,'mix')    // 맵: coast plain mount desert strait snow urban delta mix
+                                  // {B: obs, R: obs}
 WG.legal('B')                     // {units:[{id,k,hex,moves:[hex],attacks:[{t,kind}],acts:[{ty,hexes}],loadouts?}], buy:[key]}
 const {obs, reward, done, info} = WG.step({B: ordersB, R: ordersR})
 WG.plan('ruleA','R').rec          // 내장 에이전트 명령
 WG.planParams('A',{adv:2},'B').rec // 규칙 AI + 파라미터 덮어쓰기 (WG.params()로 기본값 확인)
-WG.play('ruleA','ruleD',seed)     // 한 판 전체 → 요약</pre>
+WG.play('ruleA','ruleD',seed,25,'mount') // 한 판 전체 → 요약</pre>
     <h3>명령 형식</h3>
 <pre>{
   "B4":  {"mv": 212},                        // 이동 목표 칸
@@ -100,6 +102,7 @@ if (obs.eco.manpower &lt; 6) (o.$buy = o.$buy || []).push('mob:1');
 return o;</pre>
   </section>
 </main>
+<script src="js/maps.js"></script>
 <script src="js/bench.js"></script>
 </body>
 </html>

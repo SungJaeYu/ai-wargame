@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>AI 합동전 워게임</title>
-<meta name="claude:search" content="현대 합동전 헥스 워게임. 규칙 AI와 대전하거나 AI끼리 관전한다. 동시 턴, 지상·방공·전자전·항공·해군·특수작전, 경제·공장·정유·전력·탄약 재고, 정치(지지도·국제 여론·민간 피해).">
+<meta name="claude:search" content="현대 합동전 헥스 워게임. 규칙 AI와 대전하거나 AI끼리 관전한다. 동시 턴, 지상·방공·전자전·항공·해군·특수작전, 맵 8종(하천·평원·산악·사막·해협·설원·대도시·습지), 경제·공장·정유·전력·탄약 재고, 정치(지지도·국제 여론·민간 피해).">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap">
@@ -35,13 +35,15 @@
         <pattern id="hB" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2.2" height="7" fill="#3b80ea" fill-opacity=".38"/></pattern>
         <pattern id="hR" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><rect width="2.2" height="7" fill="#e5493c" fill-opacity=".38"/></pattern>
       </defs>
-      <g id="lt"></g><g id="ltr"></g><g id="lo"></g><g id="lu"></g><g id="lf"></g>
+      <image id="gnd" x="0" y="0" width="1140" height="1170" preserveAspectRatio="none"/><g id="ltr"></g><g id="ls"></g><g id="lt"></g><g id="lo"></g><g id="lu"></g><g id="lf"></g>
     </svg>
     <div class="layers" id="layers">
       <label><input type="checkbox" id="lyTerr" checked> 영토</label>
       <label><input type="checkbox" id="lyRng" checked> 사거리·탐지</label>
-      <label><input type="checkbox" id="lyLbl" checked> 좌표</label>
+      <label><input type="checkbox" id="lyLbl"> 좌표</label>
+      <label><input type="checkbox" id="lySnd" checked> 소리</label>
     </div>
+    <div class="zoom"><button id="zIn" aria-label="확대">+</button><button id="zOut" aria-label="축소">−</button><button id="zFit" aria-label="전체 보기">⤢</button></div>
     <div id="toasts" aria-live="polite"></div>
     <div id="ucard" hidden></div>
     <div id="tip" hidden></div>
@@ -76,13 +78,12 @@
   <div class="mbox wide">
     <h1>AI 합동전 워게임</h1>
     <p class="lede">현대 합동전 헥스 워게임. 양 진영이 같은 턴에 동시에 명령하고 결과를 함께 본다. 지상·방공·전자전·항공·해군·특수작전에 공장·정유·전력·탄약 재고, 지지도·국제 여론·민간 피해가 얽힌다.</p>
+    <div class="mapsel"><div class="mhd"><h3>맵</h3><label>번호<input id="mSeed" type="number" min="1" max="99999" value="4127"></label><button id="mDice">다른 번호</button><button id="mRnd">무작위</button></div><div id="mMaps"></div><p id="mDesc"></p></div>
     <div class="mgrid">
       <div class="mcard">
         <h3>AI와 대전</h3>
         <label>내 진영<select id="mSide"><option value="B">청군 (서쪽)</option><option value="R">홍군 (동쪽)</option></select></label>
         <label>상대<select id="mOpp"></select></label>
-        <label>맵<select id="mMap"><option value="rnd">무작위</option><option value="4127">#4127 기본</option><option value="seed">번호 입력</option></select></label>
-        <input id="mSeed" type="number" min="1" max="99999" placeholder="맵 번호" hidden>
         <button id="mPlay" class="pri big">전투 시작</button>
       </div>
       <div class="mcard">
@@ -114,6 +115,8 @@
 </div>
 
 <script src="js/engine.js"></script>
+<script src="js/maps.js"></script>
+<script src="js/terrain.js"></script>
 <script src="js/agents.js"></script>
 <script src="js/play.js"></script>
 </body>

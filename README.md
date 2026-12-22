@@ -5,6 +5,8 @@
 - `index.html` — 플레이 화면 (사람 vs 규칙 AI, AI vs AI 관전)
 - `bench.html` — 벤치마크 (라운드로빈 리그, Elo, 대진표, 사용자 JS 정책, CSV/JSON)
 - `js/engine.js` — 게임 엔진 (DOM 의존 없음, Node·Worker 공용)
+- `js/maps.js` — 맵 8종 생성, 지상 경로 거리
+- `js/terrain.js` — 지형 그림(캔버스, 판정과 무관)
 - `js/agents.js` — 내장 에이전트 + Gym 형식 API `WG`
 - `tools/bench.js` — 헤드리스 리그, `tools/env-server.js` — JSON 줄 프로토콜 서버
 - `python/wargame_env.py` — Python Gym 스타일 래퍼 (유닛 단위 명령)
@@ -29,6 +31,8 @@ node tools/tune.js 8 16 4 tune-out.json                  # 규칙 AI 리그 탐�
 
 ## 핵심 규칙
 
+- **맵 8종**: 하천·해안, 내륙 평원, 산악, 사막·만, 해협, 설원, 대도시권, 습지 삼각주. 좌우 대칭이라 양측 조건이 같다. 바다 없는 맵(평원·산악·설원)은 해군 대신 지상 부대, 항구 대신 철도 거점이 나온다.
+- **지형**: 차량은 산지 진입 불가, 습지 3, 시가지 2. 얼어붙은 강은 그대로 건넌다. AI는 도시까지 직선거리가 아니라 실제 이동 경로로 판단한다.
 - **축척**: 헥스 1칸 ≈ 10km, 맵 약 250×220km, 1턴 ≈ 2일(25턴 ≈ 7주). 사거리·속도는 실제 무기 기준이다(`js/engine.js`의 `RG`).
   - 자주포 1~4, 다연장 2~8, 탄도미사일 3~30(전 지역), 순항미사일 30, 해안 대함 2~20, 대전차 1, FPV 1~2, 공격헬기 2, 대잠(호위함 3·구축함 2).
   - 지대공 8(저공 3), 탄도탄 요격 8, 공대공 6, 대레이더 6, 정밀유도폭탄 3. 레이더 15, 조기경보기 25(저공 10).
@@ -54,7 +58,8 @@ node tools/tune.js 8 16 4 tune-out.json                  # 규칙 AI 리그 탐�
 ## 에이전트 API
 
 ```js
-WG.reset(seed)                       // {B: obs, R: obs}
+WG.reset(seed,'mix')                 // 맵: coast(기본) plain mount desert strait snow urban delta, mix는 번호에 따라 섞음
+                                     // {B: obs, R: obs}
 WG.legal('B')                        // 가능한 이동·공격·행동·구매
 WG.step({B: orders, R: orders})      // {obs, reward, done, info}
 ```

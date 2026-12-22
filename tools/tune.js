@@ -23,7 +23,7 @@ if(!isMainThread){
     try{
       run(`CAND={b:__j.base,p:__j.p};if(__j.opp.p)OPPP={b:__j.opp.base,p:__j.opp.p}`);
       const on=j.opp.p?'lg':j.opp.n,a=j.side==='B'?'cand':on,b=j.side==='B'?on:'cand';
-      const r=run(`WG.play(${JSON.stringify(a)},${JSON.stringify(b)},${j.seed})`);
+      const r=run(`WG.play(${JSON.stringify(a)},${JSON.stringify(b)},${j.seed},undefined,'mix')`);
       const me=j.side,fo=me==='B'?'R':'B';
       parentPort.postMessage({id:j.id,w:r.winner===me?1:r.winner===fo?0:.5,m:r.vp[me]-r.vp[fo],how:r.how,turns:r.turns});
     }catch(e){parentPort.postMessage({id:j.id,err:String(e.message||e)})}

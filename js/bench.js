@@ -61,17 +61,18 @@ $('polAdd').onclick=()=>{
 };
 
 function schedule(ags,n,s0,mirror){
-  const J=[];let id=0;
+  const J=[],map=$('mapS').value;let id=0;
   for(let i=0;i<ags.length;i++)for(let j=i;j<ags.length;j++){
     if(i===j&&!mirror)continue;
     for(let g=0;g<n;g++){
       const sw=i!==j&&g%2===1;
-      J.push({id:id++,a:sw?ags[j]:ags[i],b:sw?ags[i]:ags[j],seed:s0+(i===j?g:Math.floor(g/2))});
+      J.push({id:id++,a:sw?ags[j]:ags[i],b:sw?ags[i]:ags[j],seed:s0+(i===j?g:Math.floor(g/2)),map});
     }
   }
   return J;
 }
 
+$('mapS').innerHTML=`<option value="mix">전체 섞기</option>`+MAPK.map(k=>`<option value="${k}">${MAPS[k].n}</option>`).join('');$('mapS').value='coast';
 $('run').onclick=()=>{
   const ags=[...chosen()];
   if(ags.length<1){$('stat').textContent='에이전트를 하나 이상 고른다.';return}
@@ -142,12 +143,12 @@ function render(){
   $('how').innerHTML=hs.map(([h,c])=>`<div class="hw"><span>${esc(h)}</span><i style="width:${100*c/mx}%"></i><span>${c}</span></div>`).join('')||'<p class="mut">결과 없음</p>';
   const last=results.slice(-40).reverse();
   $('log').tBodies[0].innerHTML=last.map(r=>r.err?`<tr><td>${r.seed}</td><td>${esc(nm(r.a))}</td><td>${esc(nm(r.b))}</td><td colspan="8" style="text-align:left;color:var(--bad)">오류: ${esc(r.err)}</td></tr>`:
-    `<tr><td>${r.seed}</td><td>${esc(nm(r.a))}</td><td>${esc(nm(r.b))}</td><td class="${r.r.winner==='B'?'sB':r.r.winner==='R'?'sR':''}">${r.r.winner==='B'?'청':r.r.winner==='R'?'홍':'무'}</td><td>${r.r.turns}</td><td>${r.r.vp.B}/${r.r.vp.R}</td><td>${r.r.side.B.support}/${r.r.side.R.support}</td><td>${r.r.side.B.intl}/${r.r.side.R.intl}</td><td>${r.r.side.B.oil}/${r.r.side.R.oil}</td><td>${esc(r.r.how)}</td><td>${Math.round(r.ms)}</td></tr>`).join('');
+    `<tr><td>${r.seed}${r.map&&r.map!=='coast'?' '+MAPS[r.map].n:''}</td><td>${esc(nm(r.a))}</td><td>${esc(nm(r.b))}</td><td class="${r.r.winner==='B'?'sB':r.r.winner==='R'?'sR':''}">${r.r.winner==='B'?'청':r.r.winner==='R'?'홍':'무'}</td><td>${r.r.turns}</td><td>${r.r.vp.B}/${r.r.vp.R}</td><td>${r.r.side.B.support}/${r.r.side.R.support}</td><td>${r.r.side.B.intl}/${r.r.side.R.intl}</td><td>${r.r.side.B.oil}/${r.r.side.R.oil}</td><td>${esc(r.r.how)}</td><td>${Math.round(r.ms)}</td></tr>`).join('');
 }
 function dl(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 $('csv').onclick=()=>{
-  const h=['seed','blue','red','winner','turns','how','vpB','vpR','supB','supR','intlB','intlR','lostB','lostR','oilB','oilR','unitsB','unitsR','facB','facR','citiesB','citiesR','ms'];
-  const rows=results.filter(r=>!r.err).map(r=>{const x=r.r,B=x.side.B,R=x.side.R;return[r.seed,r.a,r.b,x.winner||'D',x.turns,'"'+String(x.how).replace(/"/g,'""')+'"',x.vp.B,x.vp.R,B.support,R.support,B.intl,R.intl,B.lost,R.lost,B.oil,R.oil,B.units,R.units,B.facilities,R.facilities,B.cities,R.cities,Math.round(r.ms)].join(',')});
+  const h=['seed','map','blue','red','winner','turns','how','vpB','vpR','supB','supR','intlB','intlR','lostB','lostR','oilB','oilR','unitsB','unitsR','facB','facR','citiesB','citiesR','ms'];
+  const rows=results.filter(r=>!r.err).map(r=>{const x=r.r,B=x.side.B,R=x.side.R;return[r.seed,x.map,r.a,r.b,x.winner||'D',x.turns,'"'+String(x.how).replace(/"/g,'""')+'"',x.vp.B,x.vp.R,B.support,R.support,B.intl,R.intl,B.lost,R.lost,B.oil,R.oil,B.units,R.units,B.facilities,R.facilities,B.cities,R.cities,Math.round(r.ms)].join(',')});
   dl('wargame-league.csv','\ufeff'+[h.join(','),...rows].join('\n'),'text/csv');
 };
 $('json').onclick=()=>{const{A}=stats();dl('wargame-league.json',JSON.stringify({ranking:A,games:results},null,1),'application/json')};
