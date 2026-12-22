@@ -1,8 +1,8 @@
 const W=25,H=22,LH=17,N=W*H,S=30,R3=Math.sqrt(3),HD=R3*S,MAXT=25,MID=12,NS='http://www.w3.org/2000/svg';
-/* 축척: 헥스 1칸 ≈ 10km. 사거리는 실제 무기 기준(괄호 안은 참고 실물). */
-const RG={spg:[2,4]/*155mm 24~40km*/,mlrs:[3,8]/*GMLRS·천무 70~80km*/,msl:[3,30]/*SRBM 300km+*/,cdm:[2,20]/*해안 대함 200~300km*/,shipSsm:[2,15]/*함대함 120~200km*/,
-  cm:30/*공중발사 순항미사일 1000km+*/,atg:1/*대전차미사일 4~8km*/,fpv:[1,2]/*FPV 10~20km*/,torp:3/*어뢰 30~50km*/,ngf:2/*함포 24~37km*/,
-  sam:8,samLow:3/*지대공 100~150km, 저공은 수평선 제한*/,a2a:6/*공대공 60km+*/,sead:6/*대레이더 50~150km*/,strike:3/*활강·정밀유도폭탄 20~100km*/,asm:6/*공대함*/,hel:1/*헬파이어 8~16km*/};
+/* 축척: 헥스 1칸 ≈ 10km, 1턴 ≈ 2일(25턴 ≈ 7주). 사거리는 실제 무기 기준(괄호 안은 참고 실물). */
+const RG={spg:[1,4]/*155mm 24~40km*/,mlrs:[2,8]/*GMLRS·천무 15~80km*/,msl:[3,30]/*SRBM 300km+*/,cdm:[2,20]/*해안 대함 200~300km*/,shipSsm:[2,15]/*함대함 120~200km*/,
+  cm:30/*공중발사 순항미사일 1000km+*/,atg:1/*대전차미사일 4~8km*/,asw:{ffg:3,ddg:2}/*함재 헬기·소나 20~30km*/,fpv:[1,2]/*FPV 10~20km*/,torp:3/*어뢰 30~50km*/,ngf:2/*함포 24~37km*/,
+  sam:8,samLow:3/*지대공 100~150km, 저공은 수평선 제한*/,a2a:6/*공대공 60km+*/,sead:6/*대레이더 50~150km*/,strike:3/*활강·정밀유도폭탄 20~100km*/,asm:6/*공대함*/,hel:2/*JAGM·스파이크 NLOS 16~30km*/};
 const ICP={abm:.7,sam:.6,ffg:.4,shd:.3,max:3,ABR:8};
 const SAM_RAD=10,RDR_RAD=15,RDR_CB=6,JAM_R=3,AEW_RAD=25,CP_R=5,HQ_R=3,SUP_R=2,CITY_SUP=3;
 const T={p:{n:'평지',c:1,d:1},f:{n:'숲',c:2,d:1.35},h:{n:'언덕',c:2,d:1.5},c:{n:'도시',c:1,d:1.6},w:{n:'강',c:99,d:1},b:{n:'다리',c:1,d:.85},a:{n:'비행장',c:1,d:1.2},v:{n:'마을',c:1,d:1.3},i:{n:'산업지구',c:1,d:1.3},s:{n:'바다',c:99,d:1}};
@@ -11,8 +11,8 @@ const U={
   inf:{n:'보병',d:'g',atk:4,def:5,mv:3,vis:2,hp:10},
   arm:{n:'기갑',d:'g',atk:7,def:4,mv:5,vis:2,hp:10},
   eng:{n:'공병',d:'g',atk:3,def:4,mv:3,vis:2,hp:8},
-  spg:{n:'자주포',d:'g',atk:7,def:2,mv:3,vis:1,hp:8,ret:1},
-  msl:{n:'미사일',d:'g',atk:9,def:2,mv:3,vis:1,hp:6,ret:0},
+  spg:{n:'자주포',d:'g',atk:7,def:2,mv:4,vis:1,hp:8,ret:1},
+  msl:{n:'미사일',d:'g',atk:9,def:2,mv:4,vis:1,hp:6,ret:0},
   sam:{n:'방공포',d:'g',atk:0,def:3,mv:2,vis:1,hp:8,ret:1},
   shd:{n:'대공포',d:'g',atk:0,def:4,mv:4,vis:2,hp:8,ret:2},
   rdr:{n:'레이더',d:'g',atk:0,def:2,mv:2,vis:1,hp:6,ret:0},
@@ -32,22 +32,22 @@ const U={
   ftrS:{n:'스텔스 전투기',d:'a',atk:6,def:5,mv:16,vis:2,hp:8,fuel:2},
   eww:{n:'전자전기',d:'a',atk:5,def:4,mv:14,vis:2,hp:8,fuel:2},
   ftr:{n:'경전투기',d:'a',atk:6,def:5,mv:16,vis:2,hp:8,fuel:1},
-  hel:{n:'공격헬기',d:'a',atk:6,def:3,mv:4,vis:2,hp:6,fuel:3,ammo:2},
-  lm:{n:'자폭드론',d:'a',atk:8,def:1,mv:4,vis:1,hp:2,fuel:2},
-  uav:{n:'정찰기',d:'a',atk:0,def:1,mv:4,vis:4,hp:4,fuel:8},
+  hel:{n:'공격헬기',d:'a',atk:6,def:3,mv:6,vis:2,hp:6,fuel:3,ammo:2},
+  lm:{n:'자폭드론',d:'a',atk:8,def:1,mv:8,vis:1,hp:2,fuel:2},
+  uav:{n:'정찰기',d:'a',atk:0,def:1,mv:6,vis:4,hp:4,fuel:8},
   aew:{n:'조기경보기',d:'a',atk:0,def:2,mv:8,vis:2,hp:6,fuel:4},
   trn:{n:'수송기',d:'a',atk:0,def:2,mv:8,vis:2,hp:6,fuel:3},
   tnk:{n:'공중급유기',d:'a',atk:0,def:2,mv:8,vis:2,hp:6,fuel:4},
-  ddg:{n:'구축함',d:'n',atk:8,def:5,mv:4,vis:3,hp:10,ret:0,am:4,tp:2},
-  ffg:{n:'호위함',d:'n',atk:8,def:4,mv:5,vis:3,hp:8,ret:0,am:2,tp:3},
-  ssk:{n:'잠수함',d:'n',atk:10,def:3,mv:3,vis:1,hp:6,ret:0,am:4,tp:0},
-  usv:{n:'무인수상정',d:'n',atk:9,def:1,mv:6,vis:1,hp:2,ret:0,am:1,tp:0},
-  lst:{n:'상륙함',d:'n',atk:0,def:3,mv:4,vis:2,hp:8,ret:0,am:0,tp:0},
-  ifv:{n:'보병전투차',d:'g',atk:5,def:5,mv:4,vis:2,hp:10},
+  ddg:{n:'구축함',d:'n',atk:8,def:5,mv:8,vis:3,hp:10,ret:0,am:4,tp:2},
+  ffg:{n:'호위함',d:'n',atk:8,def:4,mv:8,vis:3,hp:8,ret:0,am:2,tp:3},
+  ssk:{n:'잠수함',d:'n',atk:10,def:3,mv:5,vis:1,hp:6,ret:0,am:4,tp:0},
+  usv:{n:'무인수상정',d:'n',atk:9,def:1,mv:8,vis:1,hp:2,ret:0,am:1,tp:0},
+  lst:{n:'상륙함',d:'n',atk:0,def:3,mv:6,vis:2,hp:8,ret:0,am:0,tp:0},
+  ifv:{n:'보병전투차',d:'g',atk:5,def:5,mv:5,vis:2,hp:10},
   mlrs:{n:'다연장로켓',d:'g',atk:9,def:2,mv:4,vis:1,hp:6,ret:0},
   atg:{n:'대전차팀',d:'g',atk:5,def:4,mv:3,vis:2,hp:6,ret:2},
   fpv:{n:'FPV 드론팀',d:'g',atk:5,def:2,mv:3,vis:3,hp:4,ret:1},
-  cdm:{n:'해안 대함미사일',d:'g',atk:9,def:2,mv:3,vis:1,hp:6,ret:0},
+  cdm:{n:'해안 대함미사일',d:'g',atk:9,def:2,mv:4,vis:1,hp:6,ret:0},
   bmb:{n:'폭격기',d:'a',atk:9,def:3,mv:12,vis:2,hp:10,fuel:3},
   fG:{n:'지상장비 공장',d:'f',atk:0,def:4,mv:0,vis:1,hp:12,ret:0},
   fA:{n:'항공기 공장',d:'f',atk:0,def:4,mv:0,vis:1,hp:12,ret:0},
@@ -66,7 +66,7 @@ const SUB_R=6;
 const MU={sh:{n:'포탄',c:4,b:12},rk:{n:'유도로켓',c:7,b:4},bm:{n:'탄도미사일',c:10,b:2},cm:{n:'순항미사일',c:10,b:4},as:{n:'대함미사일',c:8,b:4},sm:{n:'지대공미사일',c:12,b:4},sr:{n:'단거리 대공탄',c:3,b:10},ib:{n:'요격미사일',c:14,b:3},aa:{n:'공대공미사일',c:7,b:6},ag:{n:'공대지 유도탄',c:6,b:6},ar:{n:'대레이더미사일',c:7,b:4},at:{n:'대전차미사일',c:4,b:6},tp:{n:'어뢰',c:7,b:4},dr:{n:'FPV 기체',c:3,b:8}};
 /* 탄약 생산 시간(턴): 포탄·드론은 빠르고 요격·탄도·순항미사일은 느리다 */
 const MUT={sh:1,sr:1,dr:1,at:1,rk:2,ag:2,aa:2,ar:2,tp:2,as:2,sm:3,bm:3,cm:3,ib:4};
-const MU0={sh:30,rk:6,bm:6,cm:4,as:10,sm:16,sr:20,ib:6,aa:24,ag:16,ar:8,at:12,tp:8,dr:12};
+const MU0={sh:30,rk:6,bm:10,cm:4,as:10,sm:16,sr:20,ib:6,aa:24,ag:16,ar:8,at:12,tp:8,dr:12};
 const ADVM=new Set(['ib','cm']);
 const MAG={spg:{sh:6},mlrs:{rk:2},msl:{bm:2},sam:{sm:4},shd:{sr:6},abm:{ib:4},ddg:{sm:6,as:4,tp:2},ffg:{sr:4,as:2,tp:3},ssk:{tp:4},hel:{at:2},atg:{at:3},fpv:{dr:4},cdm:{as:4},bmb:{cm:4}};
 const STM={aam:'aa',agm:'ag',arm:'ar',asm:'as'};
@@ -95,25 +95,25 @@ const mpGen=s=>{const e=state.eco[s];let g=0;for(const c of state.cities)if(c.o=
 /* 해외 원조: 국제 여론 55 이상 자금, 65 이상 탄약, 80 이상 장비. 시간이 갈수록 감소 */
 const AID={money:55,mu:65,eq:80};
 const aidFat=()=>Math.max(.3,1-state.turn/40);
-const BT=k=>k==='ftrS'?4:COST[k]<=7?1:COST[k]<=14?2:3;
+const BT=k=>U[k].d==='n'&&COST[k]>=18?5:k==='ftrS'||k==='abm'||k==='aew'||k==='bmb'?4:COST[k]<=7?1:COST[k]<=14?2:3; // 신규 생산이 아니라 예비 전력 재가동·전시 인도 기준
 const ADV=new Set(['ftrS','eww','aew','abm','ddg','ssk','bmb']);
-const BUILD={bab:{k:'wing',c:30,t:3,n:'비행장'},bdp:{k:'dep',c:15,t:2,n:'보급기지'},bfg:{k:'fG',c:40,t:4,n:'지상장비 공장'},bfm:{k:'fM',c:32,t:3,n:'탄약 공장'},bref:{k:'ref',c:35,t:4,n:'정유소'},bpw:{k:'pwr',c:30,t:3,n:'화력발전소'},bsub:{k:'sub',c:12,t:2,n:'변전소'}};
+const BUILD={bab:{k:'wing',c:30,t:3,n:'비행장'},bdp:{k:'dep',c:15,t:2,n:'보급기지'},bfg:{k:'fG',c:40,t:8,n:'지상장비 공장'},bfm:{k:'fM',c:32,t:6,n:'탄약 공장'},bref:{k:'ref',c:35,t:8,n:'정유소'},bpw:{k:'pwr',c:30,t:6,n:'화력발전소'},bsub:{k:'sub',c:12,t:2,n:'변전소'}};
 const BUYG=['inf','atg','fpv','eng','sof','abn','mar','arm','ifv','spg','mlrs','msl','cdm','sam','shd','abm','rdr','jam','dcy','cp','sup','mnt'],BUYA=['ftr','ftrH','ftrS','eww','bmb','hel','lm','uav','aew','tnk','trn'],BUYN=['ffg','ddg','ssk','usv','lst'];
 const INFP={npp:10,pwr:2,sub:1.5,ref:1.5};
 const CIVK={msl:1,fire:.8,ngf:.8,strike:.5,sead:.3,kami:.6,melee:.4,raid:.1,ssm:.6,rkt:.4,cm:.5,atgm:.2,fpv:.2};
 const UNM=new Set(['lm','usv','uav','dcy','site','fG','fA','fS','fM','ref','pwr','npp','sub']);
 const ECO0={m:60,inc:0,upk:0,sup:70,intl:70,civ:0,lost:0,oil:60,oi:0,ou:0,pw:0,pd:0,pr:1,cy:0,blk:0,mp:24,mob:0,mpg:0,aid:0};
-const LOT={ftr:LO,
+const LOT={ftr:{cap:LO.cap,strike:LO.strike,long:LO.long,ship:LO.ship},
   ftrH:{cap:['aam','aam','aam','aam','tank','tank'],strike:['aam','aam','agm','agm','agm','tank'],sead:['aam','aam','arm','arm','arm','tank'],ship:['aam','aam','asm','asm','asm','tank'],mix:['aam','aam','aam','agm','arm','tank']},
-  ftrS:{cap:['aam','aam','aam','aam'],strike:['aam','aam','agm','agm'],sead:['aam','aam','arm','arm'],ship:['aam','aam','asm','asm']},
+  ftrS:{cap:['aam','aam','aam','aam'],strike:['aam','aam','agm','agm'],sead:['aam','arm','agm','agm'],ship:['aam','aam','asm','asm']}, /* 방공망 파괴: 켜진 레이더는 대레이더, 꺼진 포대는 활강폭탄 */
   eww:{sead:['arm','arm'],cap:['aam','arm']}};
 const LON={cap:'제공',strike:'공대지',sead:'대레이더',mix:'혼합',long:'장거리',ship:'공대함'};
 const SIG={_:'',sam:'방공 레이더',dcy:'방공 레이더',rdr:'탐색 레이더',jam:'재밍',aew:'공중 레이더',ddg:'함정 레이더',abm:'요격 레이더',eww:'공중 재밍'};
 const KIND={melee:'근접 공격',fire:'포격',msl:'미사일 타격',strike:'지상 공격',sead:'대레이더 공격',air:'공대공',sam:'요격',aaa:'대공 사격',kami:'자폭 공격',raid:'기습 공격',ssm:'대함 미사일',rkt:'정밀 로켓',cm:'순항미사일',atgm:'대전차 미사일',fpv:'FPV 드론 공격',torp:'어뢰 공격',asw:'대잠 공격',ngf:'함포 사격'};
 const PRIO={site:4,dep:6,ftrH:6,ftrS:7,eww:7,sof:3,abn:2,trn:6,abm:6,inf:1,arm:2,eng:2,spg:4,msl:6,sam:6,shd:4,rdr:5,jam:5,dcy:6,cp:7,sup:3,wing:7,mnt:4,ftr:4,uav:3,aew:7,hel:4,lm:2,mar:2,tnk:6,ddg:7,ffg:5,ssk:6,usv:2,lst:6,ifv:2,mlrs:6,atg:3,fpv:3,cdm:6,bmb:7,fG:7,fA:7,fS:6,fM:8,ref:8,pwr:6,npp:2,sub:6};
 const ENGA={fort:'진지 구축',mine:'지뢰 매설',clear:'지뢰 제거',bab:'비행장 건설',bdp:'보급기지 건설',load:'탑재',unload:'상륙',drop:'공수 강하',rep:'시설 복구',bfg:'공장 건설',bfm:'탄약공장 건설',bref:'정유소 건설',bpw:'발전소 건설',bsub:'변전소 건설'};
-const SAM_P={bmb:.65,ftrH:.55,ftrS:.3,eww:.6,trn:.7,tnk:.7,ftr:.6,hel:.6,lm:.55,uav:.7,aew:.7};
-const SHD_P={bmb:.3,ftrH:.3,ftrS:.25,eww:.35,trn:.45,tnk:.4,hel:.7,lm:.8,uav:.6,ftr:.35,aew:.35};
+const SAM_P={bmb:.5,ftrH:.3,ftrS:.12,eww:.3,trn:.6,tnk:.6,ftr:.35,hel:.5,lm:.55,uav:.7,aew:.6}; // 교전 1회당. 전투기는 자체 전자전·회피
+const SHD_P={bmb:.3,ftrH:.2,ftrS:.1,eww:.25,trn:.45,tnk:.4,hel:.7,lm:.8,uav:.6,ftr:.25,aew:.35};
 const SN={B:'청군',R:'홍군'};
 const ORD=['jam','dcy','aew','uav','eww','ftrS','ftrH','ftr','bmb','hel','lm','tnk','trn','sof','ssk','ddg','ffg','usv','lst','mlrs','msl','cdm','spg','fpv','atg','arm','ifv','inf','eng','mar','shd','sam','abm','rdr','cp','sup','mnt','dep','site','wing','fG','fA','fS','fM','ref','pwr','npp','sub'];
 const NG=ROSTER.filter(r=>U[r[0]].d==='g').length,NA=ROSTER.filter(r=>U[r[0]].d==='a').length,NN=ROSTER.length-NG-NA;
@@ -195,7 +195,7 @@ const pm=s=>{const x=state.eco[s].intl;return x>=60?1:+(1+(60-x)/60*1.2).toFixed
 const oilOk=u=>state.eco[u.s].oil>=(OIL[u.k]||0)-1e-9;
 const useOil=(u,k=1)=>{const c=(OIL[u.k]||0)*k;if(c){const e=state.eco[u.s];e.oil=Math.max(0,Math.round((e.oil-c)*100)/100);e.ou=Math.round(((e.ou||0)+c)*100)/100}};
 let MOVING=null;
-const HPT={ftr:4,ftrH:6,ftrS:2,eww:2},PERF={ftr:0,ftrH:1,ftrS:2,eww:-1};
+const HPT={ftr:4,ftrH:6,ftrS:4,eww:2} /* F-35 내부 무장창 4개 */,PERF={ftr:0,ftrH:1,ftrS:2,eww:-1};
 const loOf=u=>LOT[u.k]||LO;
 const loKey=(u,a)=>{const L=loOf(u);return Object.keys(L).find(k=>L[k].join()===(a||[]).join())};
 const air=u=>isA(u)&&!u.ld;
@@ -480,7 +480,7 @@ function atkKind(u,e,ai=u.i){
   if(isN(u)){
     if(u.k==='usv')return!ea&&isN(e)&&e.k!=='ssk'&&d<=1?'kami':null;
     if(ea){if(u.k==='ddg')return d<=engR(e)&&u.sh>0&&mg(u,'sm')>0&&canTrack(u,e)?'sam':null;if(u.k==='ffg')return u.sh>0&&mg(u,'sr')>0&&d<=shdR(e)?'aaa':null;return null}
-    if(e.k==='ssk'){if((u.k==='ffg'&&d<=2||u.k==='ddg'&&d<=1)&&mg(u,'tp')>0)return'asw';if(u.k==='ssk'&&d<=RG.torp&&mg(u,'tp')>0)return'torp';return null}
+    if(e.k==='ssk'){if((u.k==='ffg'&&d<=RG.asw.ffg||u.k==='ddg'&&d<=RG.asw.ddg)&&mg(u,'tp')>0)return'asw';if(u.k==='ssk'&&d<=RG.torp&&mg(u,'tp')>0)return'torp';return null}
     if(isN(e)){if(u.k==='ssk')return mg(u,'tp')>0&&d<=RG.torp?'torp':null;if(u.k==='lst')return null;if(mg(u,'as')>0&&d>=RG.shipSsm[0]&&d<=RG.shipSsm[1])return'ssm';return(u.k==='ddg'||u.k==='ffg')&&d<=2?'ngf':null}
     return(u.k==='ddg'||u.k==='ffg')&&d<=2?'ngf':null;
   }
@@ -1240,7 +1240,7 @@ function actEng(u,sty,out,notes){
   out.why=gwhy;
 }
 function aiLoadout(u,sty){
-  const L=loOf(u),g=k=>L[k]||L.cap||L.sead;
+  const L=loOf(u),g=k=>L[k]||(k==='sead'?L.strike:null)||L.cap||L.sead;
   if(u.k==='eww')return g('sead');
   const s=u.s,fs=alive(s).filter(x=>isF(x)&&x.k!=='eww'),ix=fs.indexOf(u),ef=alive(foe(s)).filter(x=>isF(x)).length;
   const sig=threats(s,false).filter(z=>z.k==='sam').length;
@@ -1278,7 +1278,7 @@ function actAir(u,sty,out,notes){
   if(isF(u)&&u.ld&&!u.mt&&u.k!=='eww'){ // 비행장 대기 중 임무가 바뀌면 무장 교체(한 턴)
     const want=aiLoadout(u,sty),wk=loKey(u,want),ck=loKey(u,u.lo);
     const need={sead:'arm',cap:'aam',ship:'asm',strike:'agm'}[wk];
-    if(wk&&ck!==wk&&need&&!hasSt(u,need)){const r=setLoadout(u,want);out.act=r.txt;out.why=`무장 교체 → ${LON[wk]||wk}`;return}
+    if(wk&&ck!==wk&&need&&!hasSt(u,need)&&state.eco[u.s].mu[STM[need]]>0){const r=setLoadout(u,want);if(!r.err){out.act=r.txt;out.why=`무장 교체 → ${LON[wk]||wk}`;return}}
   }
   if(!u.ld&&u.fu<=0){if(bs>=0)fly(bs);out.why=bs<0?'비행단 상실, 귀환 불가':'연료 바닥, 귀환';return}
   if(u.k==='uav'){

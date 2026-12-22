@@ -89,7 +89,7 @@ function sanitize(rec,s){
     if(x.at&&typeof x.at.e==='string')y.at={e:x.at.e,k:String(x.at.k||'')};
     if(x.act&&ENGA[x.act.ty]&&ok(x.act.h))y.act={ty:x.act.ty,h:x.act.h};
     if(x.em===0||x.em===1||x.em===true||x.em===false)y.em=x.em?1:0;
-    if(typeof x.lo==='string')y.lo=x.lo;if(typeof x.nl==='string')y.nl=x.nl;
+    const okL=v=>typeof v==='string'||Array.isArray(v)&&v.length<=8&&v.every(t=>typeof t==='string');if(okL(x.lo))y.lo=Array.isArray(x.lo)?[...x.lo]:x.lo;if(okL(x.nl))y.nl=Array.isArray(x.nl)?[...x.nl]:x.nl;
     o[id]=y;
   }
   return o;
