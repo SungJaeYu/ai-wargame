@@ -17,10 +17,11 @@
   <div class="acts">
     <button id="prodBtn" class="hb" hidden>생산 <kbd>P</kbd></button>
     <button id="endt" class="pri" hidden>명령 확정 <kbd>Enter</kbd></button>
+    <button id="skip" class="pri" hidden>건너뛰기 <kbd>S</kbd></button>
+    <select id="spd" aria-label="연출 속도" hidden><option value="slow">느림</option><option value="mid">보통</option><option value="fast">빠름</option><option value="max">즉시</option></select>
     <span id="spec" class="spec">
       <button id="go" class="pri">재생</button>
       <button id="step">한 턴</button>
-      <select id="spd" aria-label="속도"><option value="slow">느림</option><option value="mid">보통</option><option value="fast">빠름</option><option value="max">즉시</option></select>
       <select id="vw" aria-label="시야"><option value="all">전체 공개</option><option value="B">청군 시야</option><option value="R">홍군 시야</option></select>
     </span>
     <button id="replay" class="hb" hidden title="지난 턴 결과를 다시 재생 (R)">↺ 다시 보기</button>
@@ -122,6 +123,7 @@
 <script src="js/modern.js"></script>
 <script src="js/terrain.js"></script>
 <script src="js/agents.js"></script>
+<script src="js/icons.js"></script>
 <script src="js/play.js"></script>
 </body>
 </html>

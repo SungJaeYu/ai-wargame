@@ -8,6 +8,9 @@ try{const p=JSON.parse(localStorage.getItem('wg5-pref')||'{}');if(SPD[p.speed]!=
 const savePref=()=>{try{localStorage.setItem('wg5-pref',JSON.stringify({speed,view,ly2:[lyTerr,lyRng,lyLbl,sndOn,lyKz]}))}catch(e){}};
 const saveHist=()=>{try{localStorage.setItem('wg5-hist',JSON.stringify(hist.slice(-300)))}catch(e){}};
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
+/* 판정 연출 건너뛰기: 이번 턴(또는 다시 보기)에만 적용 */
+let skip=false,showing=false;
+const fxMs=()=>skip?0:SPD[speed];
 
 /* ---------- turn flow ---------- */
 async function runTurn(id){
@@ -24,10 +27,11 @@ async function runTurn(id){
     if(id!==runId)return;
     state=real;bump();updateSeen();P[s]=rec;
   }
-  state.pev=[];renderAll();
+  state.pev=[];skip=false;showing=true;renderAll();
   {const{log,...rest}=state;lastRep={t:state.turn,snap:JSON.stringify(rest),P:JSON.stringify(P)}}
-  for(const r of resolveGen(P)){if(id!==runId)return;e.res.push(r);for(const x of state.pev)e.res.push(x);state.pev=[];renderAll();await fx(r)}
+  for(const r of resolveGen(P)){if(id!==runId)return;e.res.push(r);for(const x of state.pev)e.res.push(x);state.pev=[];if(!skip){renderAll();await fx(r)}}
   if(id!==runId)return;
+  skip=showing=false;
   endTurn();for(const x of state.pev)e.res.push(x);state.pev=[];
   toastTurn(e);
   if(state.over)finish();
@@ -37,13 +41,13 @@ async function loop(){
   if(busy)return;busy=true;const id=runId;renderCtl();
   try{while((running||hasHuman())&&!state.over&&id===runId){await runTurn(id);if(!hasHuman()&&!running)break}}
   catch(err){running=false;console.error(err);if(state.log[0])state.log[0].err=`오류: ${err?.message||err}`}
-  finally{if(id===runId){busy=false;if(state.over)running=false;renderAll()}}
+  finally{if(id===runId){busy=skip=showing=false;if(state.over)running=false;renderAll()}}
 }
 const hasHuman=()=>ctl.B==='human'||ctl.R==='human';
 async function stepOnce(){
   if(busy||state.over)return;busy=true;const id=runId;renderCtl();
   try{await runTurn(id)}catch(err){console.error(err);if(state.log[0])state.log[0].err=`오류: ${err?.message||err}`}
-  finally{if(id===runId){busy=false;renderAll()}}
+  finally{if(id===runId){busy=skip=showing=false;renderAll()}}
 }
 async function replay(){
   if(!lastRep||replaying||(busy&&!hum))return;
@@ -52,11 +56,12 @@ async function replay(){
   document.body.classList.add('replaying');
   if(SPD[speed]<400)speed='mid';
   state=JSON.parse(lastRep.snap);state.log=real.log;state.ev={B:[],R:[]};state.pev=[];bump();updateSeen();
+  skip=false;showing=true;
   toast(`턴 ${lastRep.t} 다시 보기`);renderAll();await wait(450);
-  try{for(const r of resolveGen(JSON.parse(lastRep.P))){if(id!==runId)break;state.pev=[];renderAll();await fx(r)}}
+  try{for(const r of resolveGen(JSON.parse(lastRep.P))){if(id!==runId||skip)break;state.pev=[];renderAll();await fx(r)}}
   catch(err){console.error(err)}
   finally{
-    speed=sp;REC=rec;replaying=false;document.body.classList.remove('replaying');
+    speed=sp;REC=rec;replaying=false;skip=showing=false;document.body.classList.remove('replaying');
     if(id===runId){state=real;bump();updateSeen();if(own)busy=false;renderAll()}
   }
 }
@@ -66,11 +71,11 @@ function finish(){
   saveHist();renderHist();
 }
 function reset(seed,map=state.map){
-  runId++;running=false;busy=false;insp=null;lastRep=null;
+  runId++;running=false;busy=false;skip=showing=false;insp=null;lastRep=null;
   if(hum){const h=hum;hum=null;h.res()}
   state=newGame(seed,map);updateSeen();initEco();scars=[];VW.k=1;applyV();
   $('lu').innerHTML='';$('lf').innerHTML='';$('toasts').innerHTML='';
-  drawTerrain();renderAll();
+  drawTerrain();renderAll();focusOwn();
   if(hasHuman())loop();
 }
 
@@ -141,72 +146,13 @@ function drawTerritory(){
   h+=`<path class="tl B" d="${ed.B}"/><path class="tl R" d="${ed.R}"/><path class="tl F" d="${ed.F}"/>`;
   $('ltr').innerHTML=h;
 }
-const ICON={
-  arm:'<rect x="-10" y="0" width="20" height="6.5" rx="3.2"/><rect x="-6" y="-5" width="10" height="5.5" rx="1.5"/><path d="M4 -2.6h9" stroke-width="2.2" fill="none"/>',
-  inf:'<path d="M-8 3a8 8 0 0 1 16 0z"/><path d="M-10.5 3.6h21" stroke-width="2.2"/>',
-  eng:'<path d="M-10 7V-5h20v12M0 -5v12" stroke-width="2.6" fill="none"/>',
-  spg:'<rect x="-11" y="1" width="20" height="6.5" rx="3.2"/><rect x="-8" y="-4.5" width="11" height="5.5" rx="1.2"/><path d="M2 -3L13 -11" stroke-width="2.4" fill="none"/>',
-  msl:'<rect x="-11" y="3" width="21" height="5" rx="2.5"/><path d="M-8 1L8 -8.5" stroke-width="3.6" stroke-linecap="round" fill="none"/><path d="M7.5 -12.5L13.5 -11L9.5 -6.5Z"/>',
-  sam:'<rect x="-11" y="2.5" width="21" height="5.5" rx="2.7"/><path d="M-7 1L4 -10M-1 2L10 -9" stroke-width="2.8" stroke-linecap="round" fill="none"/>',
-  shd:'<rect x="-11" y="3" width="21" height="5" rx="2.5"/><circle cx="-2" cy="0" r="4.2"/><path d="M-1 -2L8 -11M2 0L11 -9" stroke-width="1.8" fill="none"/>',
-  rdr:'<path d="M-10 -9Q-12 5 4 6Z"/><path d="M-3 0L5 8M-6 8.5h14" stroke-width="2.2" fill="none"/>',
-  jam:'<path d="M0 9V-9" stroke-width="2.2" fill="none"/><path d="M4 -9l4 3-4 3 4 3-4 3M-4 -9l-4 3 4 3-4 3 4 3" stroke-width="1.7" fill="none"/>',
-  dcy:'<rect x="-11" y="2.5" width="21" height="5.5" rx="2.7" fill="none" stroke-width="1.4" stroke-dasharray="2.6 1.8"/><path d="M-7 1L4 -10M-1 2L10 -9" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="3 2.2" fill="none"/>',
-  cp:'<path d="M-6 10V-10" stroke-width="2.2" fill="none"/><path d="M-6 -10h14l-3.5 4.5 3.5 4.5h-14z"/>',
-  wing:'<path d="M12 0L4 -1.6L-1 -10L-4 -10L-2 -1.6L-8 -1.6L-10.5 -5H-12.5L-11.5 0L-12.5 5H-10.5L-8 1.6L-2 1.6L-4 10L-1 10L4 1.6Z"/>',
-  mnt:'<rect x="-12" y="-6" width="14" height="10" rx="1"/><path d="M3 -3h5l3.5 3.5V4H3z"/><path d="M-5 -4v6M-8 -1h6" stroke="#1b2014" stroke-width="2" fill="none"/><circle cx="-7" cy="6.5" r="2.6" fill="#1b2014" stroke-width="1.3"/><circle cx="6" cy="6.5" r="2.6" fill="#1b2014" stroke-width="1.3"/>',
-  mar:'<path d="M-8 3a8 8 0 0 1 16 0z"/><path d="M-10.5 3.6h21" stroke-width="2.2"/><path d="M-6 9q6-4 12 0" stroke-width="1.6" fill="none"/>',
-  ddg:'<path d="M-13 1h26l-4 6h-18z"/><rect x="-6" y="-5" width="9" height="6"/><path d="M-1 -5v-6M-4 -9h6" stroke-width="1.6" fill="none"/><path d="M5 -1l7 -3" stroke-width="1.8" fill="none"/>',
-  ffg:'<path d="M-13 1h26l-4 6h-18z"/><rect x="-5" y="-4" width="8" height="5"/><path d="M-1 -4v-5" stroke-width="1.6" fill="none"/>',
-  usv:'<path d="M-12 1h22l-5 5h-14z"/><path d="M-3 -4v5M-6 -4h6" stroke-width="1.6" fill="none"/><circle cx="5" cy="-2" r="2"/>',
-  ssk:'<ellipse cx="0" cy="3" rx="13" ry="4"/><rect x="-3" y="-4" width="6" height="5" rx="1"/>',
-  lst:'<path d="M-13 0h26l-3 7h-20z"/><rect x="-9" y="-5" width="14" height="5" fill="none" stroke-width="1.5"/>',
-  sof:'<path d="M-9 6L0 -9L9 6Z" fill="none" stroke-width="2.2"/><path d="M-4 2h8" stroke-width="2"/>',
-  abn:'<path d="M-8 3a8 8 0 0 1 16 0z"/><path d="M-10.5 3.6h21" stroke-width="2.2"/><path d="M-9 -6q9 -8 18 0" stroke-width="1.6" fill="none"/>',
-  site:'<path d="M-11 8h22M-8 8V-4h16V8M-8 -4l16 12M8 -4L-8 8" stroke-width="1.6" fill="none" stroke-dasharray="3 2"/>',
-  dep:'<path d="M-11 8V-3L0 -10L11 -3V8Z"/><rect x="-4" y="0" width="8" height="8" fill="#1b2014"/>',
-  abm:'<rect x="-11" y="3" width="21" height="5" rx="2.5"/><rect x="-8" y="-9" width="5" height="11" rx="1"/><rect x="-1.5" y="-9" width="5" height="11" rx="1"/><rect x="5" y="-9" width="5" height="11" rx="1"/>',
-  sup:'<rect x="-12" y="-6" width="14" height="10" rx="1"/><path d="M3 -3h5l3.5 3.5V4H3z"/><circle cx="-7" cy="6.5" r="2.6" fill="#1b2014" stroke-width="1.3"/><circle cx="6" cy="6.5" r="2.6" fill="#1b2014" stroke-width="1.3"/>'
-};
-const JET='M15 0L5 -2.6L-1 -12L-5 -12L-2.5 -2.6L-10 -2.6L-13 -7.5L-15.5 -7.5L-14 0L-15.5 7.5L-13 7.5L-10 2.6L-2.5 2.6L-5 12L-1 12L5 2.6Z';
-const AIRS={
-  ftr:`<path class="bd" d="${JET}"/>`,
-  uav:'<path class="bd" d="M11 0L6 -1.6L2 -14L-1 -14L-1 -1.6L-9 -1.6L-12 -5.5L-13.5 -5.5L-12.5 0L-13.5 5.5L-12 5.5L-9 1.6L-1 1.6L-1 14L2 14L6 1.6Z"/>',
-  aew:'<path class="bd" d="M14 0L9 -2L2 -2L-3 -14L-6.5 -14L-4 -2L-11 -2L-14 -6L-16 -6L-15 0L-16 6L-14 6L-11 2L-4 2L-6.5 14L-3 14L2 2L9 2Z"/><circle class="bd" cx="-2" cy="0" r="5.6"/>',
-  hel:'<path class="bd" d="M10 0C10 -4 6 -5 2 -5C-2 -5 -4 -3 -5 -1.2L-15 -1L-17 -5L-18.5 -5L-17.5 0L-18.5 5L-17 5L-15 1L-5 1.2C-4 3 -2 5 2 5C6 5 10 4 10 0Z"/><path d="M-9 -9L13 9M-9 9L13 -9" stroke-width="1.6" fill="none" stroke-linecap="round"/>',
-  lm:'<path class="bd" d="M11 0L-7 -9L-3 0L-7 9Z"/>',
-  trn:'<path class="bd" d="M15 0L11 -3L3 -3L0 -16L-4 -16L-3 -3L-11 -3L-14 -8L-16.5 -8L-15.5 0L-16.5 8L-14 8L-11 3L-3 3L-4 16L0 16L3 3L11 3Z"/>',
-  tnk:'<path class="bd" d="M15 0L10 -2.4L3 -2.4L-3 -15L-6.5 -15L-4 -2.4L-12 -2.4L-15 -7L-17 -7L-16 0L-17 7L-15 7L-12 2.4L-4 2.4L-6.5 15L-3 15L3 2.4L10 2.4Z"/><path d="M-16 0h-6" stroke-width="2" fill="none"/>'
-};
-Object.assign(ICON,{
-  ifv:'<rect x="-11" y="1" width="21" height="6.5" rx="3.2"/><rect x="-6" y="-4.5" width="9" height="5" rx="1.2"/><path d="M3 -2.5h7" stroke-width="1.8" fill="none"/><circle cx="-7" cy="-3" r="2.4"/>',
-  mlrs:'<rect x="-12" y="2" width="22" height="5" rx="1.5"/><circle cx="-8" cy="8" r="2.2"/><circle cx="6" cy="8" r="2.2"/><path d="M-9 1L5 -8L9 -3L-5 6Z"/>',
-  atg:'<path d="M-8 6a8 8 0 0 1 16 0z"/><path d="M-6 -2L11 -10" stroke-width="2.4" fill="none"/><path d="M9 -12.5L14 -10.5L10.5 -7Z"/>',
-  fpv:'<path d="M-8 -8L8 8M8 -8L-8 8" stroke-width="2.4" fill="none"/><circle cx="-9" cy="-9" r="3.6" fill="none" stroke-width="1.6"/><circle cx="9" cy="-9" r="3.6" fill="none" stroke-width="1.6"/><circle cx="-9" cy="9" r="3.6" fill="none" stroke-width="1.6"/><circle cx="9" cy="9" r="3.6" fill="none" stroke-width="1.6"/><rect x="-3" y="-3" width="6" height="6"/>',
-  cdm:'<rect x="-12" y="3" width="21" height="5" rx="2.5"/><path d="M-8 1L7 -8" stroke-width="3.4" stroke-linecap="round" fill="none"/><path d="M-12 11q3-3 6 0t6 0t6 0t6 0" stroke-width="1.4" fill="none"/>',
-  fG:'<path d="M-12 9V-2l6-4v4l6-4v4l6-4V-9h4V9Z"/>',
-  fA:'<path d="M-12 9V0l8-5v5l8-5v14Z"/><path d="M12 -4L4 -5L1 -11L-1 -11L0 -5L-4 -5" stroke-width="1.6" fill="none"/>',
-  fS:'<path d="M-12 9h24l-3 -5h-18z"/><path d="M-4 4V-11h10M2 -11v6" stroke-width="2" fill="none"/>',
-  fM:'<rect x="-11" y="-2" width="7" height="11" rx="3.5"/><rect x="-3" y="-6" width="7" height="15" rx="3.5"/><rect x="5" y="-2" width="7" height="11" rx="3.5"/>',
-  ref:'<rect x="-12" y="-1" width="9" height="10" rx="2"/><rect x="-1" y="2" width="8" height="7" rx="2"/><path d="M9 9V-11" stroke-width="2.4" fill="none"/><path d="M9 -11l3 -2" stroke-width="1.6" fill="none"/>',
-  pwr:'<path d="M-11 9V-1h12V9Z"/><path d="M4 9V-10h5V9Z"/><path d="M6 -13q3 -3 6 -1" stroke-width="1.6" fill="none"/>',
-  npp:'<path d="M-11 9q3 -7 0 -16h10q-3 9 0 16Z"/><path d="M2 9q3 -6 0 -13h9q-3 7 0 13Z"/><circle cx="-6" cy="-11" r="2" fill="none" stroke-width="1.4"/>',
-  sub:'<path d="M2 -12L-7 2h6L-3 12L8 -2H2Z"/>'
-});
-AIRS.bmb='<path class="bd" d="M14 0L4 -4L-10 -16L-14 -16L-8 -4L-13 -3L-14 0L-13 3L-8 4L-14 16L-10 16L4 4Z"/>';
-const FIC=k=>U[k].d==='f';
-function counter(u){
-  if(FIC(u.k))return`<g transform="scale(.86)"><rect class="bd" x="-16" y="-12" width="32" height="24" rx="3" fill="${u.s==='B'?'#21477f':'#8a2a22'}" stroke="#000000b0" stroke-width="1.3"/><g transform="translate(0,-1) scale(.75)" fill="#fff" stroke="#fff">${ICON[u.k]}</g><rect x="-14" y="8" width="28" height="2.6" rx="1.3" fill="#00000080"/><rect class="hp" x="-14" y="8" width="28" height="2.6" rx="1.3" fill="#fff"/></g>`;
-  return`<rect class="rvb" x="-20" y="-14" width="40" height="28" rx="6" fill="none" stroke="#fff" stroke-width="1.6" stroke-dasharray="3 2.5"/><rect class="bd" x="-17" y="-11" width="34" height="22" rx="4" fill="${colr(u.s)}" stroke="#000000a0" stroke-width="1.3"/><rect x="-15.5" y="-9.6" width="31" height="3.5" rx="1.7" fill="#ffffff30"/><text class="uid" x="-14.5" y="0.5">${u.id}</text><g transform="translate(9.5,-1.5) scale(.58)" fill="#fff" stroke="#fff">${ICON[u.k]||''}</g><rect x="-14" y="5" width="28" height="3" rx="1.5" fill="#00000070"/><rect class="hp" x="-14" y="5" width="28" height="3" rx="1.5" fill="#fff"/>${EMIT.has(u.k)?'<g class="emi" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"><path d="M17.5 -15a5 5 0 0 1 0 7M21 -18.5a10 10 0 0 1 0 14"/></g>':''}`;
-}
-function sprite(u){
-  return`<g class="sz"><g transform="scale(${u.s==='B'?1:-1},1)" fill="${colr(u.s)}" stroke="#fff" stroke-width="1.4" stroke-linejoin="round">${AIRS[u.k]||AIRS.ftr}</g><text class="aid" x="0" y="-16">${u.id}</text><rect x="-10" y="15" width="20" height="3" rx="1.5" fill="#00000090"/><rect class="hp" x="-10" y="15" width="20" height="3" rx="1.5" fill="#fff"/></g>`;
-}
 function viewSide(){
   if(hum)return hum.s;
   if(ctl.B==='human')return'B';if(ctl.R==='human')return'R';
   return view==='all'?null:view;
 }
+/* 마지막 목격 위치(old)와 정체 미확인 신호 */
+const ghostMk=(k,s,t,old)=>`<g class="sz gho${old?' old':''}"><g fill="${TC[s][0]}" fill-opacity="${old?.3:.6}" stroke="#fff" stroke-width="1.6" stroke-dasharray="4 3">${U[k].d==='a'?'<circle r="17"/>':FRAME[ROLEK[k]]||FRAME.M}</g><g class="${U[k].d==='a'?'air':'ic'}" style="--dk:${TC[s][1]}" fill="${U[k].d==='a'?'#fff':roleC(k)}" stroke="${roleC(k)}" opacity=".8"${U[k].d==='a'?' transform="scale(-.7,.7)"':''}>${AIRS[k]||ICON[k]||''}</g><g transform="translate(18,-13)"><circle r="7" fill="#14180f" stroke="#fff" stroke-width="1.2"/><text class="qm" y="4">?</text></g><text class="uid" y="28">${esc(t)}</text></g>`;
 function drawOverlay(){
   const vs=viewSide(),v=vs&&vision(vs);let h='';
   if(lyKz&&mode!=='menu'){const Ls=(vs?[vs]:['B','R']).map(s=>vs?kzSeen(s):kzTrue(s));for(let i=0;i<N;i++){const l=Math.max(...Ls.map(L=>L[i]));if(l>=.25)h+=`<polygon class="kz" points="${pts(i,S-1)}" fill-opacity="${Math.min(.7,.15+l*.25).toFixed(2)}"/>`}}
@@ -240,8 +186,8 @@ function drawOverlay(){
   if(v)for(let i=0;i<N;i++)if(!v.has(i))h+=`<polygon class="fog" points="${pts(i)}"/>`;
   if(vs){
     const fc=colr(foe(vs));
-    for(const g of ghosts(vs))h+=`<g transform="translate(${X(g.i).toFixed(1)},${(Y(g.i)+(g.a?-13:5)).toFixed(1)})"><rect x="-17" y="-11" width="34" height="22" rx="5" fill="#00000030" stroke="${fc}" stroke-width="2" stroke-dasharray="4 3"/><text class="uid gt" x="0" y="3">${esc(g.sig||g.id)}?</text></g>`;
-    for(const e of visE(vs))if(!air(e)&&!idd(vs,e))h+=`<g transform="translate(${X(e.i).toFixed(1)},${(Y(e.i)+5).toFixed(1)})"><rect x="-17" y="-11" width="34" height="22" rx="5" fill="${fc}" fill-opacity=".45" stroke="#fff" stroke-width="1.6" stroke-dasharray="4 2.5"/><text class="uid gt" x="-3" y="3">${esc(e.sig)}</text><g fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round"><path d="M11 -4a4 4 0 0 1 0 6M14 -7a8 8 0 0 1 0 12"/></g></g>`;
+    for(const g of ghosts(vs))h+=`<g transform="translate(${X(g.i).toFixed(1)},${(Y(g.i)+(g.a?-13:5)).toFixed(1)})">${ghostMk(g.k,foe(vs),g.sig||g.id,1)}</g>`;
+    for(const e of visE(vs))if(!air(e)&&!idd(vs,e))h+=`<g transform="translate(${X(e.i).toFixed(1)},${(Y(e.i)+5).toFixed(1)})">${ghostMk(pk(vs,e),foe(vs),e.sig,0)}</g>`;
   }
   if(hum&&hum.sel){
     const u=byId(hum.sel);
@@ -250,43 +196,47 @@ function drawOverlay(){
       else{
         if(isA(u)){const rem=u.ld&&(u.mt||abase(u.s)<0||!oilOk(u))?0:mvOf(u)-u.mp;if(rem>0)for(let j=0;j<N;j++)if(j!==u.i&&dist(u.i,j)<=rem)h+=`<polygon class="mv" points="${pts(j,S-4)}"/>`}
         else if(!u.mv)for(const j of reach(u).D)h+=`<polygon class="mv" points="${pts(j,S-4)}"/>`;
-        for(const e of visE(u.s))if(atkKind(u,e))h+=`<circle class="tg" cx="${X(e.i).toFixed(1)}" cy="${(Y(e.i)+(air(e)?-13:isFac(e)?-12:5)).toFixed(1)}" r="21"/>`;
+        for(const e of visE(u.s))if(atkKind(u,e))h+=`<circle class="tg" cx="${X(e.i).toFixed(1)}" cy="${(Y(e.i)+(air(e)?-13:isFac(e)?-13:6)).toFixed(1)}" r="25"/>`;
       }
     }
   }
   const sh=hum?hum.sel:insp;if(sh){const u=byId(sh);if(u&&u.hp>0)h+=`<polygon class="pl" points="${pts(u.i,S-1.5)}"/>`}
   $('lo').innerHTML=h;
 }
-const SLOT=[[-15,-15],[-5,-19],[5,-19],[15,-15],[-21,-6],[21,-6],[0,-11],[-10,-8]];
 const PSLOT=[[-14,-14],[14,-14],[-20,2],[20,2],[-11,17],[11,17],[0,-21]];
 function drawUnits(){
   const vs=viewSide(),L=$('lu'),li={},pi={B:0,R:0};
-  $('map').classList.toggle('instant',speed==='max');
+  $('map').classList.toggle('instant',speed==='max');const pkd={};
   for(const u of state.units){
     let g=document.getElementById('u-'+u.id);
     if(g&&g.dataset.k!==u.k){g.remove();g=null}
     if(!g){g=document.createElementNS(NS,'g');g.id='u-'+u.id;g.dataset.k=u.k;g.innerHTML=isA(u)?sprite(u):counter(u);if(FIC(u.k))L.insertBefore(g,L.firstChild);else L.appendChild(g)}
     let x=X(u.i),y=Y(u.i);let sc=1;
-    if(isA(u)){if(u.ld){const k=u.s+u.i;li[k]=li[k]||0;const o=SLOT[li[k]++%SLOT.length];x+=o[0];y+=o[1]}else y-=13}
+    const pick=hum&&hum.sel===u.id||insp===u.id;
+    if(isA(u)){if(u.ld)y-=pick?20:4;else y-=13}
     else if(FIC(u.k))y-=13;
     else if(isN(u)&&u.hp>0&&cityAt(u.i)?.port){const o=PSLOT[pi[u.s]++%PSLOT.length];x+=o[0];y+=o[1];sc=.62}else y+=6;
-    const show=u.hp>0&&!u.cr&&(!vs||u.s===vs||(sees(vs,u)&&idd(vs,u)));
+    const see=u.hp>0&&!u.cr&&(!vs||u.s===vs||(sees(vs,u)&&idd(vs,u))),show=see&&!(u.ld&&!pick&&isAB(u.s,u.i));
+    if(see&&u.ld)pkd[u.s+u.i]=(pkd[u.s+u.i]||0)+1;
     g.style.transform=`translate(${x.toFixed(1)}px,${y.toFixed(1)}px)${sc<1?` scale(${sc})`:''}`;
     g.style.opacity=show?1:0;
-    const hp=g.querySelector('.hp');if(hp)hp.setAttribute('width',((isA(u)?20:28)*Math.max(0,u.hp)/U[u.k].hp).toFixed(1));
+    const hp=g.querySelector('.hp');if(hp)hp.setAttribute('width',((isA(u)?22:FIC(u.k)?32:26)*Math.max(0,u.hp)/U[u.k].hp).toFixed(1));
     g.classList.toggle('ld',!!u.ld);
     g.classList.toggle('sel',!!(hum&&hum.sel===u.id||insp===u.id));
     const em=g.querySelector('.emi');if(em)em.style.display=u.em?'':'none';
     const rv=g.querySelector('.rvb');if(rv)rv.style.display=u.rv&&!u.em?'':'none';
     if(!isA(u)){const dg=digL(u),w=(dg*9).toFixed(0);let p=g.querySelector('.dig');
-      if(!dg){if(p)p.remove()}else{if(!p){p=document.createElementNS(NS,'path');p.setAttribute('class','dig');g.appendChild(p)}p.setAttribute('d',`M-13 15.5h${w}M-13 18.5h${w}`)}}
+      if(!dg){if(p)p.remove()}else{if(!p){p=document.createElementNS(NS,'path');p.setAttribute('class','dig');g.firstElementChild.appendChild(p)}p.setAttribute('d',`M-13 16.4h${w}M-13 19.6h${w}`)}}
   }
+  for(const w of state.units)if(w.k==='wing'){const g=document.getElementById('u-'+w.id);if(!g)continue;let b=g.querySelector('.pkd');const n=w.hp>0?pkd[w.s+w.i]||0:0;if(!n){if(b)b.remove();continue}
+    if(!b){b=document.createElementNS(NS,'g');b.setAttribute('class','pkd');b.setAttribute('transform','translate(15,-17)');g.firstElementChild.appendChild(b)}
+    if(b.dataset.n!=n){b.dataset.n=n;b.innerHTML=`<rect x="-15" y="-8.5" width="30" height="17" rx="8.5"/><g transform="translate(-6.4,0) rotate(-90) scale(.42)" stroke-width="0">${AIRS.ftr}</g><text x="6" y="4.6">${n}</text>`}}
 }
 const unlab=t=>{if(!t||t.length<4)return null;const c=+t.slice(0,2)-1,w=+t.slice(2,4)-1;return c>=0&&c<W&&w>=0&&w<H?w*W+c:null};
 const HEAVY=new Set(['msl','cm','rkt','strike','fire','ngf','kami','torp','ssm']);
 function fx(r){
   if(!r||r.pol||r.u==='생산')return Promise.resolve();
-  const ms=SPD[speed];
+  const ms=fxMs();
   if(!ms)return Promise.resolve();
   const vs=viewSide(),L=$('lf');
   const add=html=>{const g=document.createElementNS(NS,'g');g.innerHTML=html;L.appendChild(g);setTimeout(()=>g.remove(),1450)};
@@ -323,7 +273,7 @@ function fx(r){
 /* ---------- 소리: 파일 없이 잡음·저음으로 합성 ---------- */
 let AC=null,NBUF=null,sndT=0;
 function snd(k){
-  if(!sndOn||!AC||SPD[speed]<100)return;const t=AC.currentTime;if(t-sndT<.05)return;sndT=t;
+  if(!sndOn||!AC||fxMs()<100)return;const t=AC.currentTime;if(t-sndT<.05)return;sndT=t;
   const[f0,f1,dur,vol,sub]={gun:[2600,500,.13,.10,0],boom:[900,90,.55,.22,70],big:[1300,60,1,.32,52],icp:[4200,1400,.22,.10,0],ui:[1800,1500,.03,.03,0]}[k];
   const n=AC.createBufferSource(),fl=AC.createBiquadFilter(),g=AC.createGain();n.buffer=NBUF;fl.type='lowpass';fl.frequency.setValueAtTime(f0,t);fl.frequency.exponentialRampToValueAtTime(f1,t+dur);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0008,t+dur);n.connect(fl).connect(g).connect(AC.destination);n.start(t,Math.random());n.stop(t+dur);
   if(sub){const o=AC.createOscillator(),h=AC.createGain();o.frequency.setValueAtTime(sub*1.7,t);o.frequency.exponentialRampToValueAtTime(sub*.5,t+dur*.8);h.gain.setValueAtTime(vol*.9,t);h.gain.exponentialRampToValueAtTime(.0008,t+dur*.8);o.connect(h).connect(AC.destination);o.start(t);o.stop(t+dur)}
@@ -332,7 +282,13 @@ addEventListener('pointerdown',()=>{if(AC){if(AC.state==='suspended')AC.resume()
 
 /* ---------- 확대·이동 ---------- */
 const VW={x:0,y:0,k:1};let drag=null,moved=0;const PT=new Map();
-function applyV(){VW.k=Math.max(1,Math.min(5,VW.k));const w=MW/VW.k,h=MH/VW.k;VW.x=Math.max(0,Math.min(MW-w,VW.x));VW.y=Math.max(0,Math.min(MH-h,VW.y));$('map').setAttribute('viewBox',`${VW.x.toFixed(1)} ${VW.y.toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)}`);$('map').classList.toggle('zm',VW.k>1.01);$('map').classList.toggle('zm2',VW.k>1.9)}
+/* 화면 1px당 지도 단위의 역수. 표식·글자 크기를 화면 크기에 맞춘다 */
+const fitS=()=>{const b=$('map').getBoundingClientRect();return b.width?Math.min(b.width/MW,b.height/MH):.675};
+/* 좁은 화면은 자기 부대 쪽을 확대해서 시작한다 */
+function focusOwn(){const s=ctl.B==='human'?'B':ctl.R==='human'?'R':null;if(!s||!matchMedia('(max-width:640px)').matches)return;
+  const us=state.units.filter(u=>u.s===s&&u.hp>0&&U[u.k].d==='g');if(!us.length)return;const mid=f=>us.map(u=>f(u.i)).sort((a,b)=>a-b)[us.length>>1];
+  VW.k=2.2;VW.x=mid(X)-MW/VW.k/2;VW.y=mid(Y)-MH/VW.k/2;applyV()}
+function applyV(){VW.k=Math.max(1,Math.min(5,VW.k));const e=fitS()*VW.k,M=$('map');M.style.setProperty('--us',(1.08/Math.pow(Math.max(1,e/.675),.36)).toFixed(3));M.style.setProperty('--ts',Math.max(8.5,Math.min(14,9.5/e)).toFixed(1)+'px');M.classList.toggle('znm',e>=1.08);M.classList.toggle('far',e<.72);const w=MW/VW.k,h=MH/VW.k;VW.x=Math.max(0,Math.min(MW-w,VW.x));VW.y=Math.max(0,Math.min(MH-h,VW.y));$('map').setAttribute('viewBox',`${VW.x.toFixed(1)} ${VW.y.toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)}`);$('map').classList.toggle('zm',VW.k>1.01);$('map').classList.toggle('zm2',VW.k>1.9)}
 function svgP(cx,cy){const m=$('map').getScreenCTM().inverse();return{x:cx*m.a+m.e,y:cy*m.d+m.f}}
 function zoomAt(f,cx,cy){const b=$('map').getBoundingClientRect(),p=svgP(cx??b.left+b.width/2,cy??b.top+b.height/2),k0=VW.k;VW.k=Math.max(1,Math.min(5,VW.k*f));const r=k0/VW.k;VW.x=p.x-(p.x-VW.x)*r;VW.y=p.y-(p.y-VW.y)*r;applyV()}
 
@@ -423,7 +379,7 @@ function renderHud(){
   ph.classList.toggle('live',!!hum);
   $('res').innerHTML=mode==='menu'?'':vs?chips(vs):chips('B',1)+chips('R',1);
   $('endt').hidden=!hum;$('prodBtn').hidden=!hum;
-  $('spec').hidden=mode!=='watch';
+  $('spec').hidden=mode!=='watch';$('spd').hidden=mode==='menu'||replaying||mode!=='watch'&&!showing;$('skip').hidden=!showing||mode==='menu'||speed==='max'&&!replaying;
   $('go').textContent=running?'일시정지':'재생';$('go').disabled=!!state.over;
   $('step').disabled=busy||!!state.over;
   $('replay').hidden=!lastRep||mode==='menu';$('replay').disabled=replaying||(busy&&!hum);
@@ -454,7 +410,9 @@ function ucardHtml(u){
     if(engCan(u))ab+=Object.keys(ENGA).filter(ty=>engOpts(u,ty).length).map(ty=>`<button data-a="${ty}"${hum.mode===ty?' class="on"':''}>${ENGA[ty]}${BUILD[ty]?` ${BUILD[ty].c}`:ty==='fort'?` ${FORT_C}`:ty==='has'?` ${HAS_C}`:''}</button>`).join('');
   }
   const hint=hum&&u.s===hum.s?(hum.mode?`노란 칸을 눌러 ${ENGA[hum.mode]}`:isFac(u)?'고정 시설: 옮길 수 없다. 공병이 복구한다.':'흰 칸 = 이동, 점선 원 = 공격 가능. 같은 칸을 다시 누르면 다른 부대.'):'';
-  return`<h4><i class="sd ${u.s}"></i>${u.id} ${U[u.k].n}<small>${lab(u.i)} ${T[state.m[u.i]].n} · 공 ${U[u.k].atk} 방 ${U[u.k].def}</small></h4><div class="hpb"><i style="width:${u.hp/U[u.k].hp*100}%;background:${u.hp/U[u.k].hp<.35?'var(--bad)':u.hp/U[u.k].hp<.7?'#e9b04f':'var(--ok)'}"></i></div><div class="st"><span>HP ${u.hp}/${U[u.k].hp}</span>${st.map(x=>`<span>${x}</span>`).join('')}${warn.map(w).join('')}</div>${ab?`<div class="ab">${ab}</div>`:''}${hint?`<p>${hint}</p>`:''}`;
+  const mates=state.units.filter(x=>x.hp>0&&!x.cr&&x.i===u.i&&(!vs||x.s===vs||sees(vs,x)&&idd(vs,x))&&(!hum||x.s===hum.s));
+  const stk=mates.length>1?`<div class="stk">${mates.map(x=>`<button data-s="${x.id}" class="${x===u?'on':''}${x.ld&&x.mt?' mt':''}" title="${x.id} ${U[x.k].n} ${x.hp}/${U[x.k].hp}${x.ld?x.mt?' · 정비 중':' · 출격 가능':''}">${iconSvg(x.k,x.s,32)}<em>${SHORT[x.k]||U[x.k].n}</em></button>`).join('')}</div>`:'';
+  return stk+`<h4>${iconSvg(u.k,u.s,38)}${u.id} ${U[u.k].n}<small>${lab(u.i)} ${T[state.m[u.i]].n} · 공 ${U[u.k].atk} 방 ${U[u.k].def}</small></h4><div class="hpb"><i style="width:${u.hp/U[u.k].hp*100}%;background:${u.hp/U[u.k].hp<.35?'var(--bad)':u.hp/U[u.k].hp<.7?'#e9b04f':'var(--ok)'}"></i></div><div class="st"><span>HP ${u.hp}/${U[u.k].hp}</span>${st.map(x=>`<span>${x}</span>`).join('')}${warn.map(w).join('')}</div>${ab?`<div class="ab">${ab}</div>`:''}${hint?`<p>${hint}</p>`:''}`;
 }
 function renderCard(){
   const id=hum?hum.sel:insp,u=id&&byId(id),el=$('ucard');
@@ -478,7 +436,7 @@ function unitLine(u,vs){
   if(jammed(u))st.push('재밍당함');
   if(isG(u)&&!inCmd(u))st.push('지휘 이탈');
   if(isG(u)&&!inSup(u))st.push('보급 끊김');
-  return`<li>${u.id} ${U[u.k].n} <span>${st.join(' · ')}</span></li>`;
+  return`<li>${iconSvg(u.k,u.s,24)}${u.id} ${U[u.k].n} <span>${st.join(' · ')}</span></li>`;
 }
 
 function renderRoster(){
@@ -547,14 +505,14 @@ function renderProd(){
   $('prodList').innerHTML=ks.map(k=>{const er=canBuy(s,k),pr=priceX(s,k),f=factoryFor(s,k),mu=k.startsWith('mu:')?k.slice(3):null;
     const where=PDESC[k]?'':PROD[k]==='P'||!mu&&!PROD[k]?'도시 징집':f?`${U[f.k].n} ${f.id} · 대기 ${state.q[s].filter(q=>q.f===f.id).length}`:'공장 없음';
     const sub=mu?`재고 ${e.mu[mu]} · 필요 ${Math.round(need[mu])}`:k==='oil'?`재고 ${Math.round(e.oil)}`:k==='cyb'||k.startsWith('cov:')?'':k.startsWith('mob:')?(+k.slice(4)===(e.mob||0)?'현재 단계':`병력 ${Math.floor(e.mp)} 보유`):`${MPC[k]?`병력 ${MPC[k]} · `:''}${U[k].d==='a'?'항공':U[k].d==='n'?'해상':'지상'} · 공${U[k].atk} 방${U[k].def} 이동${U[k].mv}${MAG[k]?' · '+Object.entries(MAG[k]).map(([t,n])=>MU[t].n+n).join(' '):''}`;
-    return`<button class="pi" data-b="${k}"${er?` disabled title="${esc(er)}"`:''}><b>${esc(nameX(k))}</b><span><span class="pr">${pr}</span> · ${k==='cyb'||k.startsWith('mob:')?'즉시':(mu?MUT[mu]:k==='oil'?1:k.startsWith('cov:')?COV.t:BT(k))+'턴'}${where?' · '+esc(where):''}</span><span class="ct2">${esc(sub)}</span>${PDESC[k]?`<span>${PDESC[k]}</span>`:''}${er?`<em>${esc(er)}</em>`:''}</button>`}).join('');
+    return`<button class="pi" data-b="${k}"${er?` disabled title="${esc(er)}"`:''}><b>${U[k]?iconSvg(k,s,34):''}${esc(nameX(k))}</b><span><span class="pr">${pr}</span> · ${k==='cyb'||k.startsWith('mob:')?'즉시':(mu?MUT[mu]:k==='oil'?1:k.startsWith('cov:')?COV.t:BT(k))+'턴'}${where?' · '+esc(where):''}</span><span class="ct2">${esc(sub)}</span>${PDESC[k]?`<span>${PDESC[k]}</span>`:''}${er?`<em>${esc(er)}</em>`:''}</button>`}).join('');
   $('prodNote').textContent='장비는 해당 공장에서만 만든다. 공장이 송전망(변전소 6칸)에 연결돼야 하고, 전력이 모자라면 생산이 느려진다. 탄약은 처음 재고만 있고 쓰면 사야 한다. 이번 턴에 주문하면 판단 단계에서 함께 처리된다.';
 }
 
 /* ---------- rules ---------- */
 function renderRules(){
   const NOTE={inf:'휴대용 대공, 도시 방어',arm:'숲·도시 공격 약화, 포병·로켓 피해 ×0.6',ifv:'기동 부대, 기갑에 ×1.2, 포병 피해 ×0.8',atg:`거리 ${RG.atg} 대전차 미사일, 차량 ×1.8, 보병 ×0.5`,fpv:`거리 ${RG.fpv.join("~")} 드론 공격, 재밍·대공포 근처면 50% 무력화`,itc:'2칸 안 자폭드론·정찰기 요격(턴당 3발), 적 FPV 약 절반 차단, 살상지대 위험 ×0.5',eng:'지뢰, 건설, 시설·활주로 복구',spg:`거리 ${RG.spg.join("~")} 포격 (24~40km)`,mlrs:`거리 ${RG.mlrs.join("~")} 정밀 로켓, 요격 확률 ×0.7`,msl:`거리 ${RG.msl.join("~")} 탄도미사일 (300km급, 사실상 전 지역)`,cdm:`거리 ${RG.cdm.join("~")} 대함`,sam:`요격 ${RG.sam}(저공 ${RG.samLow}, 레이더 수평선)`,shd:'광학 2, 드론 방어',abm:`미사일 요격 반경 ${ICP.ABR}`,rdr:`항공 탐지 ${RDR_RAD}(저공 2), 대포병`,jam:'재밍 반경 3',dcy:'방공 신호 흉내',cp:'야전 지휘 노드. 피격 시 1턴 마비, 전멸 시 재확보까지 마비',sup:'보급 반경 2',mnt:'정비 부품 운반',sof:'은밀, 시설 사보타주',abn:'공수 강하',mar:'상륙',ftr:`무장 4, 공대공 ${RG.a2a}·공대지 ${RG.strike}·공대함 ${RG.asm}, 대레이더 불가, 2발 동시 투하`,ftrH:'무장 6, 공중전 +1',ftrS:'내부 무장 4, 탐지 절반, 공중전 +2',eww:'공중 재밍',bmb:`거리 ${RG.cm} 순항미사일 발사 (전 지역)`,hel:'저공, 대전차, 느림',lm:'저공 자폭, 느림: 방공 2회 교전·전투기 기관포에 취약',uav:'시야 4, 느림',aew:`탐지 ${AEW_RAD}(저공 10)`,tnk:'반경 2 급유',trn:'공수부대 수송',ddg:'함대공·대함·대잠',ffg:'근접 방공·대잠, 기뢰 2·기뢰 제거',ssk:'어뢰, 은밀, 기뢰 3',usv:'자폭',lst:'상륙',fG:'지상 장비 생산 라인 2',fA:'항공기 생산 라인 1',fS:'함정 생산 라인 1',fM:'탄약·자폭드론 라인 3',ref:`유류 +8/턴`,pwr:'전력 8, 유류 1.5/턴',npp:'전력 14, 타격 시 국제 여론 급락',sub:`반경 ${SUB_R} 송전`};
-  const rows=Object.keys(U).filter(k=>k!=='site'&&k!=='wing'&&k!=='dep').map(k=>{const u=U[k];return`<tr><td>${u.n}</td><td>${u.atk||'-'}</td><td>${u.def}</td><td>${u.mv}</td><td>${u.hp}</td><td>${COST[k]||'-'}</td><td>${PROD[k]?{P:'도시',G:'지상장비 공장',A:'항공기 공장',S:'조선소',M:'탄약 공장'}[PROD[k]]:FAC.has(k)?'공병 건설':'-'}</td><td>${MAG[k]?Object.entries(MAG[k]).map(([t,n])=>MU[t].n+' '+n).join(', '):'-'}</td><td>${OIL[k]||'-'}</td><td>${NOTE[k]||''}</td></tr>`}).join('');
+  const rows=Object.keys(U).filter(k=>k!=='site'&&k!=='wing'&&k!=='dep').map(k=>{const u=U[k];return`<tr><td class="ricn">${iconSvg(k,'B',34)}${u.n}</td><td>${u.atk||'-'}</td><td>${u.def}</td><td>${u.mv}</td><td>${u.hp}</td><td>${COST[k]||'-'}</td><td>${PROD[k]?{P:'도시',G:'지상장비 공장',A:'항공기 공장',S:'조선소',M:'탄약 공장'}[PROD[k]]:FAC.has(k)?'공병 건설':'-'}</td><td>${MAG[k]?Object.entries(MAG[k]).map(([t,n])=>MU[t].n+' '+n).join(', '):'-'}</td><td>${OIL[k]||'-'}</td><td>${NOTE[k]||''}</td></tr>`}).join('');
   $('rulesBody').innerHTML=`<h3>진행</h3><ul>
 <li>축척: 헥스 1칸 ≈ 10km, 맵 약 250×220km, 1턴 ≈ 2일(25턴 ≈ 7주). 사거리·속도는 실제 무기 기준이다(부대표 참고). 7주 안에 전투기·함정을 새로 만들 수는 없으므로, 구매는 예비 전력 재가동·전시 인도로 본다. 함정 5턴, 스텔스기·요격 포대·조기경보기·폭격기 4턴.</li>
 <li>${MAXT}턴. 매 턴 양 진영이 같은 상황을 보고 동시에 명령한다. 서로의 명령은 모른다.</li>
@@ -596,7 +554,7 @@ function renderRules(){
 <li>해외 원조: 국제 여론 55 이상이면 매 턴 자금, 65 이상이면 3턴마다 부족한 탄약, 80 이상이면 5턴마다 장비가 온다. 시간이 갈수록 줄어든다(원조 피로).</li>
 <li>국제 여론: 민간 피해, 적 도시 점령 유지, 민간 기반시설(발전소·변전소·정유소) 타격, 사이버 작전 발각으로 떨어진다. 원자력발전소 타격은 크게 떨어지고, 파괴하면 방사능 누출로 -25. 60 미만부터 수입 물가가 오른다(40 → ×1.4, 20 → ×1.8). 40 미만 제재(첨단 장비·요격·순항미사일 구매 금지), 20 미만 전면 제재(원유 금수).</li>
 <li>민간인: 도시·마을 칸의 표적을 치면 민간 피해가 난다. 도시 기능이 떨어지고 공격한 쪽 국제 여론, 피해 쪽 지지도가 떨어진다.</li></ul>
-<h3>부대·시설</h3><div class="scroll"><table><thead><tr><th>이름</th><th>공</th><th>방</th><th>이동</th><th>HP</th><th>가격</th><th>생산</th><th>탄약</th><th>유류</th><th>특징</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+<h3>부대·시설</h3><p class="rleg">${['M','F','D','E','S','N'].map(r=>`<span>${iconSvg({M:'arm',F:'spg',D:'sam',E:'rdr',S:'sup',N:'ddg'}[r],'B',38)}${ROLE[r].n}</span>`).join('')}<span>${iconSvg('ftrH','B',38)}항공</span><span>${iconSvg('fG','B',38)}시설</span></p><p>테두리 모양과 아이콘 색이 병과다. 지도를 확대하거나 부대를 고르면 이름이 붙는다. 비행장의 숫자는 세워 둔 항공기 수다.</p><div class="scroll"><table><thead><tr><th>이름</th><th>공</th><th>방</th><th>이동</th><th>HP</th><th>가격</th><th>생산</th><th>탄약</th><th>유류</th><th>특징</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
 /* ---------- menu ---------- */
@@ -636,7 +594,7 @@ const TUT=[
   {sel:'#map',t:'이동·공격',b:'표시된 칸을 클릭하면 이동 명령, 적을 클릭하면 공격 명령이 들어간다. 이 단계의 결과는 가상이다. 실제 결과는 확정 후 동시 실행에서 정해진다.',w:'명령을 하나 내리면 다음으로 넘어간다',ok:()=>hum&&hum.e.items.length>0},
   {sel:'#prodBtn',t:'생산 (P)',b:'유닛·탄약·시설을 산다. 탄약은 종류별로 생산 시간이 1~4턴 걸린다. 유닛은 병력도 소모한다. "동원·기타" 탭에서 부분·총동원을 선포하면 병력이 빨리 늘지만 지지도와 경제가 깎인다.'},
   {sel:'aside .tabs',t:'정보 패널',b:'작전: 턴 결과 기록. 경제: 수입·유지비·탄약 재고. 부대: 전체 부대 목록. 전적: 지난 경기.'},
-  {sel:'#endt',t:'명령 확정 (Enter)',b:'확정하면 양측 명령이 동시에 실행된다. 끝난 뒤 상단 "↺ 다시 보기"(R)로 지난 턴을 다시 재생할 수 있다.'},
+  {sel:'#endt',t:'명령 확정 (Enter)',b:'확정하면 양측 명령이 동시에 실행된다. 끝난 뒤 연출은 상단에서 속도를 바꾸거나 건너뛴다(S). "↺ 다시 보기"(R)로 지난 턴을 다시 재생할 수 있다.'},
   {t:'요령',b:'지휘소는 두 곳 이상 유지한다. 모두 잃으면 지휘 범위 밖 부대가 묶인다. 방공포는 전선 뒤에 둔다. 장사정 타격은 움직이는 표적에 무인기·특수부대 실시간 감시가 없으면 빗나간다. 민간 피해는 국제 여론을 깎는다. 공병으로 진지를 쌓으면 방어가 크게 오른다.'},
 ];
 let tutI=-1,tutTm=0;
@@ -664,7 +622,7 @@ function tutTick(){if(tutI<0)return;const st=TUT[tutI];if(st.ok&&st.ok()){tutI++
 $('tutNext').onclick=()=>{if(++tutI>=TUT.length)return tutEnd();tutShow()};
 $('tutPrev').onclick=()=>{if(tutI>0){tutI--;tutShow()}};
 $('tutSkip').onclick=()=>tutEnd();
-addEventListener('resize',()=>{if(tutI>=0)tutPlace()});
+addEventListener('resize',()=>{applyV();if(tutI>=0)tutPlace()});
 
 /* ---------- events ---------- */
 $('map').addEventListener('click',ev=>{if(moved){moved=0;return}if(replaying)return;const p=ev.target.closest('[data-i]');if(p)onHex(+p.dataset.i)});
@@ -680,6 +638,7 @@ $('zIn').onclick=()=>zoomAt(1.5);$('zOut').onclick=()=>zoomAt(1/1.5);$('zFit').o
 $('map').addEventListener('mouseleave',()=>{$('tip').hidden=true});
 $('go').onclick=()=>{if(running){running=false;renderHud();return}if(state.over)return;running=true;renderHud();loop()};
 $('step').onclick=()=>stepOnce();
+$('skip').onclick=()=>{if(showing)skip=true};
 $('replay').onclick=()=>replay();
 $('spd').onchange=ev=>{speed=ev.target.value;savePref();renderAll()};
 $('vw').onchange=ev=>{view=ev.target.value;savePref();renderAll()};
@@ -697,6 +656,7 @@ $('clr').onclick=()=>{if(!clrArm){clrArm=1;$('clr').textContent='한 번 더 누
 document.querySelector('aside .tabs').addEventListener('click',ev=>{const b=ev.target.closest('[data-tab]');if(!b)return;document.querySelectorAll('aside .tabs button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.pane').forEach(p=>p.hidden=p.id!=='p-'+b.dataset.tab);if(b.dataset.tab==='hist')renderHist();renderAll()});
 $('ros').addEventListener('click',ev=>{const li=ev.target.closest('[data-u]');if(!li)return;const u=byId(li.dataset.u);if(!u||u.hp<=0)return;if(hum&&u.s===hum.s){hum.sel=u.id;hum.mode=null}else insp=u.id;renderAll()});
 $('ucard').addEventListener('click',async ev=>{
+  {const q=ev.target.closest('[data-s]');if(q){if(act)return;if(hum){hum.sel=q.dataset.s;hum.mode=null}else insp=q.dataset.s;renderAll();return}}
   if(!hum||act||replaying)return;const u=byId(hum.sel);if(!u)return;
   const c=ev.target.closest('[data-c]'),l=ev.target.closest('[data-l]'),a=ev.target.closest('[data-a]');
   if(c&&c.dataset.c==='em'){const r={u:u.id,k:u.k,why:''};setEm(u,!u.em,r);hum.e.items.push(r);renderAll()}
@@ -710,6 +670,7 @@ for(const[id,f]of[['lyTerr',v=>lyTerr=v],['lyRng',v=>lyRng=v],['lyLbl',v=>lyLbl=
 $('lyTerr').checked=lyTerr;$('lyRng').checked=lyRng;$('lyLbl').checked=lyLbl;$('lySnd').checked=sndOn;$('lyKz').checked=lyKz;
 document.addEventListener('keydown',ev=>{
   if(ev.target.matches('input,select,textarea'))return;
+  if(showing&&(ev.key==='s'||ev.key==='S'||ev.key==='ㄴ')){$('skip').click();return}
   if(replaying)return;
   if(ev.key==='r'||ev.key==='R'||ev.key==='ㄱ'){$('replay').click();return}
   if(ev.key==='Escape'){if(!$('prod').hidden)closeProd();else if(!$('rules').hidden)$('rules').hidden=true;else if(hum){hum.sel=null;hum.mode=null;renderAll()}else{insp=null;renderAll()}}
