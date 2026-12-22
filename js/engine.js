@@ -126,12 +126,15 @@ const parse=l=>{const m=/^\s*(\d{2})(\d{2})\s*$/.exec(String(l??''));if(!m)retur
 const DE=[[1,0],[1,-1],[0,-1],[-1,-1],[-1,0],[0,1]],DO=[[1,1],[1,0],[0,-1],[-1,0],[-1,1],[0,1]];
 const NB=[];
 for(let i=0;i<N;i++){const c=i%W,r=i/W|0,o=[];for(const[a,b]of(c&1?DO:DE)){const x=c+a,y=r+b;if(x>=0&&x<W&&y>=0&&y<H)o.push(y*W+x)}NB.push(o)}
+/* 동점 처리 순서를 좌우 대칭으로: 오른쪽 절반은 거울 칸의 순서를 뒤집어 쓴다. 안 하면 같은 상황에서 양측이 다른 쪽으로 쏠린다 */
+const mir=i=>i+W-1-2*(i%W),NB0=NB.map(a=>[...a]); // NB0: 지도 생성용 원래 순서
+for(let i=0;i<N;i++)if(i%W>MID)NB[i]=NB0[mir(i)].map(mir);
 const DT=new Uint8Array(N*N);
 {const cc=[],cz=[];for(let i=0;i<N;i++){const c=i%W;cc.push(c);cz.push((i/W|0)-(c-(c&1))/2)}for(let a=0;a<N;a++)for(let b=0;b<N;b++){const dx=cc[a]-cc[b],dz=cz[a]-cz[b];DT[a*N+b]=Math.max(Math.abs(dx),Math.abs(dz),Math.abs(dx+dz))}}
 const dist=(a,b)=>DT[a*N+b];
 /* 칸별 거리순 목록: within(i,r)로 반경 안 칸만 순회 */
 const BYD=[],BYC=[];
-for(let i=0;i<N;i++){const o=[...Array(N).keys()].sort((a,b)=>DT[i*N+a]-DT[i*N+b]);BYD.push(Int16Array.from(o));const c=new Int16Array(32);for(let r=0;r<32;r++){let k=0;while(k<N&&DT[i*N+o[k]]<=r)k++;c[r]=k}BYC.push(c)}
+for(let i=0;i<N;i++){const fl=i%W>MID,ky=x=>fl?mir(x):x,o=[...Array(N).keys()].sort((a,b)=>DT[i*N+a]-DT[i*N+b]||ky(a)-ky(b));BYD.push(Int16Array.from(o));const c=new Int16Array(32);for(let r=0;r<32;r++){let k=0;while(k<N&&DT[i*N+o[k]]<=r)k++;c[r]=k}BYC.push(c)}
 const within=(i,r)=>BYD[i].subarray(0,BYC[i][Math.max(0,Math.min(31,r))]);
 const X=i=>S+(i%W)*1.5*S,Y=i=>R3/2*S*(1+((i%W)&1))+(i/W|0)*R3*S;
 const pts=(i,r=S)=>{const x=X(i),y=Y(i);let p='';for(let k=0;k<6;k++){const a=Math.PI/3*k;p+=(x+r*Math.cos(a)).toFixed(1)+','+(y+r*Math.sin(a)).toFixed(1)+' '}return p};
@@ -144,7 +147,7 @@ const memo=f=>{let v=-1,c={};return s=>{if(v!==ver){v=ver;c={}}return s in c?c[s
 /* ---------- map & state ---------- */
 function genMap(seed){
   const r=mkRng(seed),m=Array(N).fill('p'),id=(c,y)=>y*W+c,M=W-1,HQ=(LH-1)/2;
-  const blob=(t,n,len,c0)=>{for(let k=0;k<n;k++){let i=id(c0+Math.floor(r()*(MID-1-c0)),Math.floor(r()*LH));for(let s=0;s<len;s++){if(i%W<MID&&(i/W|0)<LH-1)m[i]=t;const nb=NB[i];i=nb[Math.floor(r()*nb.length)]}}};
+  const blob=(t,n,len,c0)=>{for(let k=0;k<n;k++){let i=id(c0+Math.floor(r()*(MID-1-c0)),Math.floor(r()*LH));for(let s=0;s<len;s++){if(i%W<MID&&(i/W|0)<LH-1)m[i]=t;const nb=NB0[i];i=nb[Math.floor(r()*nb.length)]}}};
   blob('f',13,7,0);blob('h',7,3,1);
   const b1=2+Math.floor(r()*3),b2=LH-5-Math.floor(r()*3);
   const n1=[8+Math.floor(r()*2),2+Math.floor(r()*2)],n2=[8+Math.floor(r()*2),LH-6-Math.floor(r()*2)];
@@ -177,7 +180,7 @@ function newGame(seed){
   const sg=()=>{let n;do n=10+Math.floor(r()*90);while(used.has(n));used.add(n);return'S'+n};
   ROSTER.forEach(([k,c,y],n)=>{for(const s of['B','R'])units.push(baseU(s+(n+1),s,k,y*W+(s==='B'?c:W-1-c),{sig:EMIT.has(k)?sg():'',pt:k==='wing'?4:0}))});
   FACR.forEach(([k,c,y],n)=>{for(const s of['B','R'])units.push(baseU(s+'F'+(n+1),s,k,y*W+(s==='B'?c:W-1-c)))});
-  let fn=0;for(const u of units)if(isF(u)){const L=loOf(u);u.lo=[...(fn++%2?(L.strike||L.sead):(L.cap||L.sead))];u.st=[...u.lo]}
+  const fn={B:0,R:0};for(const u of units)if(isF(u)){const L=loOf(u);u.lo=[...(fn[u.s]++%2?(L.strike||L.sead):(L.cap||L.sead))];u.st=[...u.lo]}
   for(const u of units)if(isA(u))u.fu=fuelMax(u);
   for(const s of['B','R']){const l=units.find(u=>u.s===s&&u.k==='lst'),m=units.find(u=>u.s===s&&u.k==='mar');if(l&&m){l.car=m.id;m.cr=l.id}const t=units.find(u=>u.s===s&&u.k==='trn'),a=units.find(u=>u.s===s&&u.k==='abn');if(t&&a){t.car=a.id;a.cr=t.id}}
   bump();
@@ -608,7 +611,7 @@ function mkUnit(s,k,i,x={}){
 }
 function newSig(){const used=new Set(state.units.map(u=>u.sig));let n;do n='S'+(10+Math.floor(rnd()*90));while(used.has(n)&&used.size<85);return n}
 const civExp=(kind,h)=>{const c=cityAt(h);return c&&CIVK[kind]&&state.m[h]!=='s'?c.pop*CIVK[kind]:0};
-function civPen(a,e,kind,sty){const fb=isFac(e)&&e.k!=='npp'?ap(sty).facW:0;const ip=-fb+INFP[e.k]?INFP[e.k]*ap(sty).civI*(state.eco[a.s].intl<45?2:1)+(e.k==='npp'?40:0):0;return ip+civPen0(a,e,kind,sty)}
+function civPen(a,e,kind,sty){const fb=isFac(e)&&e.k!=='npp'?ap(sty).facW:0;const ip=INFP[e.k]?INFP[e.k]*ap(sty).civI*(state.eco[a.s].intl<45?2:1)+(e.k==='npp'?40:0):0;return ip-fb+civPen0(a,e,kind,sty)}
 function civPen0(a,e,kind,sty){const x=civExp(kind,e.i);if(!x)return 0;const ec=state.eco[a.s];return x*ap(sty).civA*(ec.intl<45?2:1)*(cityAt(e.i).kind==='city'?.7:1.3)}
 function infraHit(a,e){
   const p=INFP[e.k];if(!p||!state.eco)return;const ec=state.eco[a.s],ev=state.eco[e.s];
@@ -763,7 +766,7 @@ function muNeed(s){
 }
 function aiBuy(s,sty){
   const P=ap(sty),A=sty==='A',e=state.eco[s],me=alive(s),en=visP(s),n=k=>me.filter(u=>u.k===k).length+state.q[s].filter(q=>q.k===k).length,man=me.filter(u=>MAN.has(u.k)).length+state.q[s].filter(q=>MAN.has(q.k)).length;
-  const ef=alive(foe(s)).filter(isF).length,mf=me.filter(isF).length+state.q[s].filter(q=>FTR.has(q.k)).length;
+  const ef=estF(s),mf=me.filter(isF).length+state.q[s].filter(q=>FTR.has(q.k)).length;
   const done=[],res=protest(s)?0:P.reserve;
   const tryB=(k,keep=res)=>{if(e.m-priceX(s,k)<keep)return false;const r=buy(s,k);if(!r.err){done.push(nameX(k));return true}return false};
   // 1. oil
@@ -1239,10 +1242,13 @@ function actEng(u,sty,out,notes){
   if(u.hp>0&&!state.over&&engTry(u,sty,out))return;
   out.why=gwhy;
 }
+/* 적 전투기 수 추정: 개전 편제 − 격추 수, 최소한 지금 보이는 수. 안개 너머 실제 수는 쓰지 않는다 */
+const FTR0=ROSTER.filter(r=>isF({k:r[0]})).length;
+const estF=s=>Math.max(visP(s).filter(isF).length,FTR0-state.units.filter(u=>u.s!==s&&u.hp<=0&&isF(u)).length);
 function aiLoadout(u,sty){
   const L=loOf(u),g=k=>L[k]||(k==='sead'?L.strike:null)||L.cap||L.sead;
   if(u.k==='eww')return g('sead');
-  const s=u.s,fs=alive(s).filter(x=>isF(x)&&x.k!=='eww'),ix=fs.indexOf(u),ef=alive(foe(s)).filter(x=>isF(x)).length;
+  const s=u.s,fs=alive(s).filter(x=>isF(x)&&x.k!=='eww'),ix=fs.indexOf(u),ef=estF(s);
   const sig=threats(s,false).filter(z=>z.k==='sam').length;
   if(u.k==='ftrS'&&sig&&AP&&AP.dead>0)return g('sead'); // 개전 방공망 제압은 스텔스기가 맡는다
   if(u.k==='ftrH')return ef?g('cap'):g('strike');
@@ -1441,8 +1447,10 @@ const DEADK={sam:1,abm:1,rdr:.8,shd:.5,ddg:.6};
 const deadV=(s,e)=>{const w=DEADK[e.k];if(!w||!AP||!AP.dead)return 0;return AP.dead*w*(threats(s,false).some(z=>z.k==='sam')?1:.4)};
 /* 방공망 포화 일제 사격: 표적을 지키는 적 요격 가능 횟수보다 많은 미사일·로켓을 한 턴에 몰아 쏜다.
    싼 로켓이 먼저 요격탄을 소진시키고 탄도미사일이 통과한다. */
-function icpShots(s,e){let n=0;const dl=visP(s).some(r=>(r.k==='rdr'||r.k==='aew')&&r.em);for(const z0 of visP(s)){const z=RU(z0);if(!z||z.hp<=0||z.sh<=0)continue;const d=dist(z.i,e.i);
-  if(z.k==='abm'&&d<=ICP.ABR&&(z.em||dl))n+=Math.min(z.sh,mg(z,'ib'));else if((z.k==='sam'||z.k==='ddg')&&d<=3&&(z.em||dl))n+=Math.min(z.sh,mg(z,'sm'));else if((z.k==='shd'||z.k==='ffg')&&d<=1)n+=Math.min(z.sh,mg(z,'sr'))}return n}
+function icpShots(s,e){let n=0;const v=visP(s); // 적 잔탄은 모르므로 만재로 가정
+  for(const z of v){const d=dist(z.i,e.i);
+    if(z.k==='abm'){if(d<=ICP.ABR)n+=3}else if(z.k==='sam'||z.k==='ddg'){if(d<=3)n+=2}else if((z.k==='shd'||z.k==='ffg')&&d<=1)n+=2}
+  return n}
 function planSalvo(s){
   const out={};if(!AP||!AP.dead)return out;
   const tg=visP(s).filter(e=>['abm','sam','rdr'].includes(pk(s,e))).map(e=>({e,w:{abm:3,sam:2.5,rdr:1.5}[pk(s,e)]}));
@@ -1451,14 +1459,14 @@ function planSalvo(s){
   for(const{e}of tg.sort((a,b)=>b.w-a.w)){
     const sh=alive(s).filter(u=>!used.has(u.id)&&(u.k==='mlrs'||u.k==='msl')&&atkKind(u,e)).sort((a,b)=>(a.k==='mlrs'?0:1)-(b.k==='mlrs'?0:1));
     const S=icpShots(s,e),need=S+1;let n=0;const pick=[];for(const u of sh){if(n>=need)break;pick.push(u);n+=Math.min(2,mg(u,u.k==='mlrs'?'rk':'bm'))}
-    if(n>=need){for(const u of pick){out[u.id]=e.id;used.add(u.id)}}
+    if(n>=need){for(const u of pick){out[u.id]=RU(e).id;used.add(u.id)}}
   }
   return out;
 }
 function salvoFire(u,out){
   const t=state.__salvo&&state.__salvo[u.id];if(!t)return false;
   const e=state.units.find(x=>x.id===t);if(!e||e.hp<=0)return false;const k=atkKind(u,e);if(!k)return false;
-  out.at={t:tid(u.s,e),...fight(u,e,k)};out.why=`${ptag(e)} 방공망 포화 일제 사격`;return true;
+  out.at={t:tid(u.s,e),...fight(u,e,k)};out.why=`${tid(u.s,e)} 방공망 포화 일제 사격`;return true;
 }
 function bestShot(u,kind,h,sty){
   let b=null;
