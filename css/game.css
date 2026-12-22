@@ -25,6 +25,7 @@ kbd{font:600 11px 'IBM Plex Sans KR',sans-serif;opacity:.7;border:1px solid curr
 .chip small{grid-column:1/-1;font-size:11.5px}
 .chip.warn{border-color:#e9b04f}.chip.warn b{color:#ffd27a}
 .chip.bad{border-color:var(--bad);background:#ff6b5a1c}.chip.bad b{color:#ffb4a8}
+.brk{flex-basis:100%;height:0}
 .chip .sd{margin-right:0}
 .acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .spec{display:contents}
@@ -217,6 +218,7 @@ td:last-child,th:last-child{text-align:start;white-space:normal}
   .chip{padding:2px 7px;font-size:11.5px;grid-template-columns:auto auto}
   .chip b{font-size:14px}
   .chip small{display:none}
+  .brk{display:none}
   .acts{width:100%}
   .acts>button,.acts select{flex:1 1 auto;min-height:38px;padding:0 8px;font-size:14px}
   .acts kbd{display:none}

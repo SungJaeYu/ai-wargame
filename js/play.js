@@ -29,7 +29,7 @@ async function runTurn(id){
   }
   state.pev=[];skip=false;showing=true;renderAll();
   {const{log,...rest}=state;lastRep={t:state.turn,snap:JSON.stringify(rest),P:JSON.stringify(P)}}
-  for(const r of resolveGen(P)){if(id!==runId)return;e.res.push(r);for(const x of state.pev)e.res.push(x);state.pev=[];if(!skip){renderAll();await fx(r)}}
+  for(const r of resolveGen(P)){if(id!==runId)return;e.res.push(r);for(const x of state.pev)e.res.push(x);state.pev=[];if(fxMs()){renderAll();await fx(r)}}
   if(id!==runId)return;
   skip=showing=false;
   endTurn();for(const x of state.pev)e.res.push(x);state.pev=[];
@@ -39,7 +39,7 @@ async function runTurn(id){
 }
 async function loop(){
   if(busy)return;busy=true;const id=runId;renderCtl();
-  try{while((running||hasHuman())&&!state.over&&id===runId){await runTurn(id);if(!hasHuman()&&!running)break}}
+  try{while((running||hasHuman())&&!state.over&&id===runId){await runTurn(id);if(!hasHuman()&&!running)break;await wait(30)/* 즉시 속도에서도 턴마다 화면을 그리고 입력을 받는다 */}}
   catch(err){running=false;console.error(err);if(state.log[0])state.log[0].err=`오류: ${err?.message||err}`}
   finally{if(id===runId){busy=skip=showing=false;if(state.over)running=false;renderAll()}}
 }
@@ -377,7 +377,7 @@ function renderHud(){
   $('wxTag').innerHTML=mode==='menu'?'':`<b class="${wxKey()}">${wxName()}</b> <small>다음 ${wxName(1)}</small>`;$('wx').className=mode==='menu'?'':wxKey()+' '+MAPS[state.map].look;
   const ph=$('phase');ph.textContent=replaying?'다시 보기':state.over?(state.over.w==='D'?'무승부':SN[state.over.w]+' 승리'):hum?`${SN[hum.s]} 명령 입력`:busy?'동시 실행 중':mode==='watch'?(running?'관전 중':'일시정지'):'대기';
   ph.classList.toggle('live',!!hum);
-  $('res').innerHTML=mode==='menu'?'':vs?chips(vs):chips('B',1)+chips('R',1);
+  $('res').innerHTML=mode==='menu'?'':vs?chips(vs):chips('B',1)+'<i class="brk"></i>'+chips('R',1);
   $('endt').hidden=!hum;$('prodBtn').hidden=!hum;
   $('spec').hidden=mode!=='watch';$('spd').hidden=mode==='menu'||replaying||mode!=='watch'&&!showing;$('skip').hidden=!showing||mode==='menu'||speed==='max'&&!replaying;
   $('go').textContent=running?'일시정지':'재생';$('go').disabled=!!state.over;
