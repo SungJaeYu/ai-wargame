@@ -78,7 +78,7 @@ main{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(32
 .znm .uid,.sel .uid{display:block}
 .gho .bd{stroke-width:1.6}
 /* 부대: 모형과 기호 중 하나만. 멀리 보면(.tiny) 기호 */
-.sz{transform:scale(var(--ms,1))}
+.sz{transform:scale(var(--ms,1))}.fix .sz{transform:none}   /* 건물은 확대해도 땅에 붙어 있다 */
 .sym{display:none}.symm .sym,.tiny .sym{display:inline}
 .symm .mdl,.tiny .mdl,.symm .rvb,.tiny .rvb{display:none!important}
 .symm .sz,.tiny .sz{transform:scale(var(--us,1))}.symm .bar,.tiny .bar{transform:translateY(-4.6px)}

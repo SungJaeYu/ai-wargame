@@ -25,7 +25,7 @@ async function runTurn(id){
     await new Promise(res=>{hum={s,e:side,res,sel:null,mode:null};renderAll()});
     const rec=REC;REC=null;
     if(id!==runId)return;
-    state=real;bump();updateSeen();P[s]=rec;
+    state=real;snap=1;bump();updateSeen();P[s]=rec;
   }
   state.pev=[];skip=false;showing=true;renderAll();
   {const{log,...rest}=state;lastRep={t:state.turn,snap:JSON.stringify(rest),P:JSON.stringify(P)}}
@@ -55,14 +55,14 @@ async function replay(){
   replaying=true;if(own)busy=true;REC=null;
   document.body.classList.add('replaying');
   if(SPD[speed]<400)speed='mid';
-  state=JSON.parse(lastRep.snap);state.log=real.log;state.ev={B:[],R:[]};state.pev=[];bump();updateSeen();
+  state=JSON.parse(lastRep.snap);snap=1;state.log=real.log;state.ev={B:[],R:[]};state.pev=[];bump();updateSeen();
   skip=false;showing=true;
   toast(`턴 ${lastRep.t} 다시 보기`);renderAll();await wait(450);
   try{for(const r of resolveGen(JSON.parse(lastRep.P))){if(id!==runId||skip)break;state.pev=[];renderAll();await fx(r)}}
   catch(err){console.error(err)}
   finally{
     speed=sp;REC=rec;replaying=false;skip=showing=false;document.body.classList.remove('replaying');
-    if(id===runId){state=real;bump();updateSeen();if(own)busy=false;renderAll()}
+    if(id===runId){state=real;snap=1;bump();updateSeen();if(own)busy=false;renderAll()}
   }
 }
 function finish(){
@@ -219,19 +219,32 @@ function spot(u,pick,slot){
   else if(slabs.has(u.i))y+=12*p;else if(state.m[u.i]==='c'||state.m[u.i]==='u'||state.m[u.i]==='v')y+=8*p;
   return[x,y,z];
 }
-let slabs=new Set(),zTm=0;
+let slabs=new Set(),zTm=0,snap=0;   // snap: 다른 시점의 상태로 바꿔 그릴 때(명령 확정·다시 보기) 부대가 미끄러지지 않게 한 번 건너뛴다
+/* 정박 자리. 다른 배가 나가도 남은 배는 제자리에 둔다 */
+const berth=new Map();
+function berths(){
+  const use={},now=new Set();
+  for(const u of state.units){if(!isN(u)||u.hp<=0||!cityAt(u.i)?.port)continue;now.add(u.id);const b=berth.get(u.id);if(b&&b.i===u.i&&!(use[u.i]??=new Set()).has(b.n))use[u.i].add(b.n);else berth.delete(u.id)}
+  for(const id of berth.keys())if(!now.has(id))berth.delete(id);
+  for(const id of now)if(!berth.has(id)){const i=byId(id).i,s=use[i]??=new Set();let n=0;while(s.has(n))n++;s.add(n);berth.set(id,{i,n})}
+}
 function drawUnits(){
-  const vs=viewSide(),L=$('lu'),pi={B:0,R:0},order=[];
-  $('map').classList.toggle('instant',speed==='max');const pkd={};
+  const vs=viewSide(),L=$('lu'),order=[],ids=new Set(state.units.map(u=>'u-'+u.id));
+  $('map').classList.toggle('instant',speed==='max'||!!snap);const pkd={};berths();
+  for(const g of[...L.children])if(!ids.has(g.id))g.remove();   // 무산된 공사처럼 지금 상태에 없는 것은 지운다
   slabs=new Set(state.units.filter(u=>u.hp>0&&SLABK(u.k)).map(u=>u.i));
   for(const u of state.units){
     let g=document.getElementById('u-'+u.id);
-    if(g&&g.dataset.k!==u.k){g.remove();g=null}
-    if(!g){g=document.createElementNS(NS,'g');g.id='u-'+u.id;g.dataset.k=u.k;g.innerHTML=marker(u);L.appendChild(g)}
-    const pick=hum&&hum.sel===u.id||insp===u.id,slot=isN(u)&&u.hp>0&&cityAt(u.i)?.port?PSLOT[pi[u.s]++%PSLOT.length]:null,[x,y,z]=spot(u,pick,slot);
+    /* 건물은 움직이지 않는다. 칸이 달라졌으면 같은 번호를 받은 다른 건물이므로 새로 그린다 */
+    if(g&&(g.dataset.k!==u.k||SLABK(u.k)&&+g.dataset.i!==u.i)){g.remove();g=null}
+    if(!g){g=document.createElementNS(NS,'g');g.id='u-'+u.id;g.dataset.k=u.k;if(SLABK(u.k))g.setAttribute('class','fix');g.innerHTML=marker(u);L.appendChild(g)}
+    const pick=hum&&hum.sel===u.id||insp===u.id,slot=berth.has(u.id)?PSLOT[berth.get(u.id).n%PSLOT.length]:null,[x,y,z]=spot(u,pick,slot);
     const see=u.hp>0&&!u.cr&&(!vs||u.s===vs||(sees(vs,u)&&idd(vs,u))),show=see&&!(u.ld&&!pick&&isAB(u.s,u.i));
     if(see&&u.ld)pkd[u.s+u.i]=(pkd[u.s+u.i]||0)+1;
-    g.style.transform=`translate(${f1(x)}px,${f1(y)}px) scale(${z.toFixed(3)})`;
+    /* 안 보이던 적은 숨어 있던 곳에서 미끄러져 나오지 않고, 시야를 벗어난 적은 마지막에 본 자리에서 사라진다 */
+    g.style.transition=g.dataset.v==='0'?'opacity .35s':'';
+    if(see||!g.style.transform)g.style.transform=`translate(${f1(x)}px,${f1(y)}px) scale(${z.toFixed(3)})`;
+    g.dataset.v=see?1:0;g.dataset.i=u.i;
     g.style.opacity=show?1:0;
     order.push([PY(u.i)+(SLABK(u.k)?-4:0)+(isA(u)?6:0)+(slot?slot[1]*.5:0),g]);
     const hp=g.querySelector('.hp'),q=Math.max(0,u.hp)/U[u.k].hp;if(hp){hp.setAttribute('width',f1((SLABK(u.k)?32:26)*q));hp.setAttribute('class','hp'+(q<.35?' lo':q<.7?' md':''))}
@@ -246,6 +259,7 @@ function drawUnits(){
     if(!b){b=document.createElementNS(NS,'g');b.setAttribute('class','pkd');b.setAttribute('transform','translate(17,-23)');g.firstElementChild.appendChild(b)}
     if(b.dataset.n!=n){b.dataset.n=n;b.innerHTML=`<rect x="-15" y="-8.5" width="30" height="17" rx="8.5"/><g transform="translate(-6.4,0) rotate(-90) scale(.42)" stroke-width="0">${AIRS.ftr}</g><text x="6" y="4.6">${n}</text>`}}
   /* 앞줄이 뒷줄을 가리도록 순서를 맞춘다. 옮기는 동작이 끝난 뒤에 해야 움직임이 끊기지 않는다 */
+  if(snap){L.getBoundingClientRect();$('map').classList.toggle('instant',speed==='max');snap=0}
   clearTimeout(zTm);const go=()=>{order.sort((a,b)=>a[0]-b[0]);order.forEach(([,g],k)=>{if(g.isConnected&&L.children[k]!==g)L.insertBefore(g,L.children[k]||null)})};
   if(speed==='max'||!L.dataset.z){L.dataset.z=1;go()}else zTm=setTimeout(go,430);
 }
