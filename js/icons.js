@@ -88,15 +88,21 @@ return{ICON,AIRS,FRAME};
 const TC={B:['#2f72e4','#173a80'],R:['#df4034','#7d1b14']};
 const FIC=k=>U[k].d==='f';
 const roleC=k=>ROLE[ROLEK[k]||'M'].c;
-/* 지도 표식: 지상·해상·시설 */
-function counter(u){
+/* 지도 기호: 모형 대신 쓰는 납작한 표식. 아래로 두께를 준다 */
+function symbol(u){
   const k=u.k,[c,dk]=TC[u.s],r=ROLEK[k]||'M';
-  if(r==='I')return`<g class="sz"><rect class="bd" x="-19" y="-15" width="38" height="29" rx="2" fill="${dk}" stroke="#ffffffb0" stroke-width="1.4"/><g class="ic" style="--dk:${dk}" fill="#fff" stroke="#fff" transform="translate(0,-1.4) scale(.94)">${ICON[k]}</g><rect x="-16" y="9.4" width="32" height="2.8" fill="#00000090"/><rect class="hp" x="-16" y="9.4" width="32" height="2.8" fill="#fff"/></g>`;
-  return`<g class="sz"><rect class="rvb" x="-24" y="-18" width="48" height="36" rx="7" fill="none" stroke="#fff" stroke-width="1.8" stroke-dasharray="4 3"/><g fill="${c}" stroke="#0c0f0a" stroke-width="1.6">${FRAME[r]||FRAME.M}</g><g class="ic" style="--dk:${dk}" fill="${roleC(k)}" stroke="${roleC(k)}" transform="translate(0,-1.6)">${ICON[k]||''}</g><rect x="-13" y="9.2" width="26" height="3" rx="1.5" fill="#00000090"/><rect class="hp" x="-13" y="9.2" width="26" height="3" rx="1.5" fill="#fff"/>${EMIT.has(k)?'<g class="emi" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M22 -15a6 6 0 0 1 0 9M26 -19a12 12 0 0 1 0 17"/></g>':''}<text class="uid" y="29">${SHORT[k]||U[k].n} ${u.id.slice(1)}</text></g>`;
+  if(r==='A'){const g=AIRS[k]||AIRS.ftr,f=u.s==='B'?1:-1;return`<g class="bd air" style="--dk:${dk}" transform="scale(${f},1)" fill="${c}">${g}</g>`}
+  if(r==='I')return`<rect x="-19" y="-11.4" width="38" height="29" rx="2" fill="#0c0f0a"/><rect class="bd" x="-19" y="-15" width="38" height="29" rx="2" fill="${dk}" stroke="#ffffffb0" stroke-width="1.4"/><g class="ic" style="--dk:${dk}" fill="#fff" stroke="#fff" transform="translate(0,-1.4) scale(.94)">${ICON[k]}</g>`;
+  return`<g fill="${dk}" stroke="#0c0f0a" stroke-width="1.6" transform="translate(0,3.4)">${FRAME[r].replace('class="bd"','')}</g><g fill="${c}" stroke="#0c0f0a" stroke-width="1.6">${FRAME[r]}</g><g class="ic" style="--dk:${dk}" fill="${roleC(k)}" stroke="${roleC(k)}" transform="translate(0,-1.6)">${ICON[k]||''}</g>`;
 }
-function sprite(u){
-  const[c,dk]=TC[u.s],g=AIRS[u.k]||AIRS.ftr,f=u.s==='B'?1:-1;
-  return`<g class="sz"><g class="shd" transform="translate(4,8) scale(${f},1)">${g}</g><g class="bd air" style="--dk:${dk}" transform="scale(${f},1)" fill="${c}">${g}</g><rect x="-11" y="20" width="22" height="3.2" rx="1.6" fill="#000000a0"/><rect class="hp" x="-11" y="20" width="22" height="3.2" rx="1.6" fill="#fff"/><text class="uid" y="33">${SHORT[u.k]} ${u.id.slice(1)}</text></g>`;
+const ALT=36;   // 비행 높이
+/* 지도에 세우는 부대: 모형(.mdl)과 기호(.sym)를 함께 넣고 화면 설정에 따라 하나만 보인다 */
+function marker(u){
+  const k=u.k,m=modelImg(k,u.s),z=m.air?1.24:1,bw=m.slab?32:26,by=m.slab?16.5:m.air?15:14;
+  const alt=m.air?`<g class="alt"><path d="M0 6V${ALT-3}"/><ellipse cx="3" cy="${ALT}" rx="17" ry="7"/></g>`:'';
+  return`<g class="sz">${alt}<ellipse class="mring" cy="1" rx="${m.slab?29:22}" ry="${m.slab?19:14.6}"/>${m.air||m.sea?'':`<ellipse class="msh" cx="${m.slab?7:6}" cy="-2" rx="${m.slab?26:20}" ry="${m.slab?15:12}"/>`}
+<image class="mdl" href="${m.u}" x="${-m.ox*z}" y="${-m.oy*z}" width="${m.w*z}" height="${m.h*z}"/><g class="sym">${symbol(u)}</g>
+<ellipse class="rvb" rx="24" ry="16.4" cy="1"/><g class="bar"><rect x="${-bw/2-1}" y="${by-1}" width="${bw+2}" height="5" rx="2.5" fill="#0a0d08d0"/><rect class="hp" x="${-bw/2}" y="${by}" width="${bw}" height="3" rx="1.5"/></g>${EMIT.has(k)?'<g class="emi"><path d="M21 -17a6 6 0 0 1 0 9M25 -21a12 12 0 0 1 0 17"/></g>':''}<text class="uid" y="${by+15}">${SHORT[k]||U[k].n} ${u.id.slice(1)}</text></g>`;
 }
 /* 목록·생산·규칙표에 쓰는 작은 그림 */
 function iconSvg(k,s='B',z=30){

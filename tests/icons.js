@@ -10,7 +10,7 @@ for(const k of Object.keys(U)){
   if(!air&&ROLEK[k]!=='I'&&!FRAME[ROLEK[k]])bad.push(k+': 테두리 없음');
   if(U[k].d!=='f'&&!SHORT[k])bad.push(k+': 짧은 이름 없음');
   if(seen[art])bad.push(k+' = '+seen[art]+': 같은 그림');seen[art]=k;
-  const h=[(air?sprite:counter)({k,s:'B',id:'B1'}),iconSvg(k)].join('');
+  const h=[symbol({k,s:'B',id:'B1'}),iconSvg(k)].join('');
   if(/undefined|NaN/.test(h))bad.push(k+': 잘못된 SVG');
 }
 return{n:Object.keys(U).length,bad}})()`);

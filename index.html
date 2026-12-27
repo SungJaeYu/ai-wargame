@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>AI 합동전 워게임</title>
-<meta name="claude:search" content="현대 합동전 헥스 워게임. 규칙 AI와 대전하거나 AI끼리 관전한다. 동시 턴, 지상·방공·전자전·항공·해군·특수작전, 맵 8종(하천·평원·산악·사막·해협·설원·대도시·습지), 드론 살상지대, 요격 드론, GPS 교란, 기뢰, 날씨, 경제·공장·정유·전력·탄약 재고, 정치(지지도·국제 여론·민간 피해).">
+<meta name="claude:search" content="현대 합동전 헥스 워게임. 산과 도시가 솟은 2.5D 모형판 위에 입체 미니어처 부대가 선다. 규칙 AI와 대전하거나 AI끼리 관전한다. 동시 턴, 지상·방공·전자전·항공·해군·특수작전, 맵 8종(하천·평원·산악·사막·해협·설원·대도시·습지), 드론 살상지대, 요격 드론, GPS 교란, 기뢰, 날씨, 경제·공장·정유·전력·탄약 재고, 정치(지지도·국제 여론·민간 피해).">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap">
@@ -14,39 +14,41 @@
 <header class="hud" id="hud">
   <div class="brand"><b>합동전</b><span id="turnTag">턴 1/25</span><span id="wxTag" title="날씨와 다음 턴 예보"></span><span id="phase" class="phase"></span></div>
   <div class="res" id="res"></div>
-  <div class="acts">
-    <button id="prodBtn" class="hb" hidden>생산 <kbd>P</kbd></button>
-    <button id="endt" class="pri" hidden>명령 확정 <kbd>Enter</kbd></button>
-    <button id="skip" class="pri" hidden>건너뛰기 <kbd>S</kbd></button>
-    <span id="spec" class="spec">
-      <button id="go" class="pri">재생</button>
-      <button id="step">한 턴</button>
-      <select id="vw" aria-label="시야"><option value="all">전체 공개</option><option value="B">청군 시야</option><option value="R">홍군 시야</option></select>
-    </span>
-    <select id="spd" aria-label="연출 속도" hidden><option value="slow">느림</option><option value="mid">보통</option><option value="fast">빠름</option><option value="max">즉시</option></select>
-    <button id="replay" class="hb" hidden title="지난 턴 결과를 다시 재생 (R)">↺ 다시 보기</button>
-    <button id="menuBtn" class="hb">메뉴</button>
-  </div>
+  <i id="tbar" aria-hidden="true"></i>
 </header>
+<div class="acts" id="acts">
+  <button id="prodBtn" class="hb" hidden>생산 <kbd>P</kbd></button>
+  <button id="endt" class="pri" hidden>명령 확정 <kbd>Enter</kbd></button>
+  <button id="skip" class="pri" hidden>건너뛰기 <kbd>S</kbd></button>
+  <span id="spec" class="spec">
+    <button id="go" class="pri">재생</button>
+    <button id="step">한 턴</button>
+    <select id="vw" aria-label="시야"><option value="all">전체 공개</option><option value="B">청군 시야</option><option value="R">홍군 시야</option></select>
+  </span>
+  <select id="spd" aria-label="연출 속도" hidden><option value="slow">느림</option><option value="mid">보통</option><option value="fast">빠름</option><option value="max">즉시</option></select>
+  <button id="replay" class="hb" hidden title="지난 턴 결과를 다시 재생 (R)">↺ 다시 보기</button>
+  <button id="menuBtn" class="hb">메뉴</button>
+</div>
 
 <main id="main">
   <section class="board">
-    <svg id="map" viewBox="0 0 1140 1170" role="img" aria-label="합동전 헥스 지도">
-      <defs>
+    <svg id="map" viewBox="-46 -86 1232 942" role="img" aria-label="합동전 헥스 지도">
+      <defs><clipPath id="rim"><path id="rimP"/></clipPath>
         <pattern id="hB" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2.2" height="7" fill="#3b80ea" fill-opacity=".38"/></pattern>
         <pattern id="hR" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><rect width="2.2" height="7" fill="#e5493c" fill-opacity=".38"/></pattern>
         <pattern id="kzP" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="9" height="9" fill="#ff8a1f" fill-opacity=".28"/><rect width="1.8" height="9" fill="#ff7a00" fill-opacity=".95"/></pattern>
       </defs>
-      <image id="gnd" x="0" y="0" width="1140" height="1170" preserveAspectRatio="none"/><g id="ltr"></g><g id="ls"></g><g id="lt"></g><g id="lo"></g><g id="lu"></g><g id="lf"></g>
+      <image id="gnd" preserveAspectRatio="none"/><g id="ltr"></g><g id="ls"></g><g id="lt"></g><g id="lo"></g><g id="lu"></g><g id="lf"></g>
     </svg>
     <div id="wx" aria-hidden="true"></div>
-    <div class="layers" id="layers">
+    <details class="layers" id="layers"><summary>표시</summary><div>
+      <label><input type="checkbox" id="lyMdl" checked> 입체 모형</label>
       <label><input type="checkbox" id="lyTerr" checked> 영토</label>
       <label><input type="checkbox" id="lyRng" checked> 사거리·탐지</label>
       <label title="적 드론이 노리는 칸. 진할수록 위험하다"><input type="checkbox" id="lyKz" checked> 드론 지대</label>
       <label><input type="checkbox" id="lyLbl"> 좌표</label>
       <label><input type="checkbox" id="lySnd" checked> 소리</label>
-    </div>
+    </div></details>
     <div class="zoom"><button id="zIn" aria-label="확대">+</button><button id="zOut" aria-label="축소">−</button><button id="zFit" aria-label="전체 보기">⤢</button></div>
     <div id="toasts" aria-live="polite"></div>
     <div id="ucard" hidden></div>
@@ -61,6 +63,7 @@
       <button data-tab="units">부대</button>
       <button data-tab="hist">전적</button>
     </nav>
+    <div class="panes"><button id="sheetX" aria-label="정보 창 닫기"><i></i></button>
     <section class="pane" id="p-ops">
       <div class="score">
         <div class="sc B"><span class="nm">청군</span><span class="ct" id="ctB"></span><b id="vpB">0</b><span class="mini" id="stB"></span></div>
@@ -73,6 +76,7 @@
     <section class="pane" id="p-eco" hidden><div id="eco"></div></section>
     <section class="pane" id="p-units" hidden><div id="ros"></div></section>
     <section class="pane" id="p-hist" hidden><div id="hist"></div><div class="hbar"><button id="clr">전적 지우기</button></div></section>
+    </div>
   </aside>
 </main>
 
@@ -80,9 +84,8 @@
 <div id="tut" hidden role="dialog" aria-live="polite"><div class="tn" id="tutN"></div><h4 id="tutT"></h4><p id="tutB"></p><p class="tw" id="tutW" hidden></p><div class="row"><button id="tutSkip">닫기</button><span></span><button id="tutPrev">이전</button><button id="tutNext" class="pri">다음</button></div></div>
 <div class="modal" id="menu">
   <div class="mbox wide">
-    <h1>AI 합동전 워게임</h1>
-    <p class="lede">현대 합동전 헥스 워게임. 양 진영이 같은 턴에 동시에 명령하고 결과를 함께 본다. 지상·방공·전자전·항공·해군·특수작전에 공장·정유·전력·탄약 재고, 지지도·국제 여론·민간 피해가 얽힌다.</p>
-    <div class="mapsel"><div class="mhd"><h3>맵</h3><label>번호<input id="mSeed" type="number" min="1" max="99999" value="4127"></label><button id="mDice">다른 번호</button><button id="mRnd">무작위</button></div><div id="mMaps"></div><p id="mDesc"></p></div>
+    <div class="mhero"><canvas id="mHero" width="1109" height="848" role="img" aria-label="고른 맵 미리보기"></canvas><div class="mttl"><h1>AI 합동전 워게임</h1><p class="lede">양 진영이 같은 턴에 동시에 명령하고 결과를 함께 본다. 육·해·공 작전에 생산·전력·탄약과 지지도·국제 여론이 얽힌다.</p></div><p id="mDesc"></p></div>
+    <div class="mapsel"><div class="mhd"><h3>맵</h3><label>번호<input id="mSeed" type="number" min="1" max="99999" value="4127"></label><button id="mDice">다른 번호</button><button id="mRnd">무작위</button></div><div id="mMaps"></div></div>
     <div class="mgrid">
       <div class="mcard">
         <h3>AI와 대전</h3>
@@ -121,9 +124,11 @@
 <script src="js/engine.js"></script>
 <script src="js/maps.js"></script>
 <script src="js/modern.js"></script>
+<script src="js/view3d.js"></script>
 <script src="js/terrain.js"></script>
 <script src="js/agents.js"></script>
 <script src="js/icons.js"></script>
+<script src="js/models.js"></script>
 <script src="js/play.js"></script>
 </body>
 </html>

@@ -7,14 +7,16 @@
 - `js/engine.js` — 게임 엔진 (DOM 의존 없음, Node·Worker 공용)
 - `js/maps.js` — 맵 8종 생성, 지상 경로 거리
 - `js/modern.js` — 드론 살상지대, 야간 이동, 요격 드론, 비행장, GPS 교란, 기뢰, 침투 드론, 날씨
-- `js/terrain.js` — 지형 그림(캔버스, 판정과 무관)
+- `js/view3d.js` — 2.5D 시점. 평면 칸 좌표와 높이를 화면 좌표로 바꾼다(판정과 무관)
+- `js/terrain.js` — 지형 모형판 그림(높이장, 빛, 원근, 나무·건물)
 - `js/icons.js` — 부대·시설 아이콘. 테두리 모양과 색 = 병과, 실루엣 = 종류
+- `js/models.js` — 부대·시설 50종 입체 모형. 받침 바깥 테 = 진영, 안쪽 테 = 병과
 - `js/agents.js` — 내장 에이전트 + Gym 형식 API `WG`
 - `tools/bench.js` — 헤드리스 리그, `tools/env-server.js` — JSON 줄 프로토콜 서버
 - `python/wargame_env.py` — Python Gym 스타일 래퍼 (유닛 단위 명령)
 - `python/macro_env.py`, `python/train_reinforce.py` — 강화학습 베이스라인 (작전 태세 선택, numpy만 사용)
 - `tools/tune.js`(진화), `tools/surface.js`(반응표면), `tools/validate.js` — 규칙 AI 파라미터 탐색·검증. 탐색 범위는 `tools/space.js`
-- `tests/ai.js`, `tests/modern.js`, `tests/icons.js` — 검사
+- `tests/ai.js`, `tests/modern.js`, `tests/icons.js`, `tests/view.js` — 검사
 
 ## 실행
 
@@ -30,6 +32,8 @@ node tests/ai.js                                         # AI 검사(약 30초)
 
 처음이면 메뉴의 "튜토리얼"로 시작한다. 판정 연출은 상단에서 속도를 바꾸거나 "건너뛰기"(S)로 넘긴다. 각 턴 결과는 "↺ 다시 보기"(R)로 다시 재생할 수 있다.
 
+지도는 2.5D 모형판이다. 끌어서 움직이고 휠·두 손가락으로 확대한다. "표시"에서 입체 모형을 끄면 납작한 기호로 바뀌고, 멀리 볼 때는 자동으로 기호가 된다. 휴대폰에서는 지도가 화면을 채우고 작전·경제·부대·전적 창이 아래에서 올라온다.
+
 플레이: https://sungjaeyu.github.io/ai-wargame/ · 벤치마크: https://sungjaeyu.github.io/ai-wargame/bench.html
 
 `main` 브랜치에 푸시하면 GitHub Pages(브랜치 배포)로 자동 반영된다.
@@ -40,7 +44,7 @@ node tests/ai.js                                         # AI 검사(약 30초)
 - **지형**: 차량은 산지 진입 불가, 습지 3, 시가지 2. 얼어붙은 강은 그대로 건넌다. AI는 도시까지 직선거리가 아니라 실제 이동 경로로 판단한다.
 - **드론 살상지대**: 적 기동 부대·FPV 팀 2칸 안은 이동이 느리고 칸마다 피격 위험이 있으며 보급이 끊긴다. 재머·요격드론팀·대공포·엄폐·야간 이동·악천후가 줄인다.
 - **비행장**: 맞으면 활주로가 1~2턴 닫힌다. 엄체호와 분산 배치로 세워 둔 항공기를 지킨다.
-- **GPS 교란·기뢰·침투 드론·날씨**: 재머가 유도무기 위력을 깎고, 기뢰가 배와 원유 수입을 막고, 3턴 준비한 드론이 후방을 기습한다. 날씨는 다음 턴 예보가 보인다. 규칙 검사는 `node tests/modern.js`, 아이콘 검사는 `node tests/icons.js`.
+- **GPS 교란·기뢰·침투 드론·날씨**: 재머가 유도무기 위력을 깎고, 기뢰가 배와 원유 수입을 막고, 3턴 준비한 드론이 후방을 기습한다. 날씨는 다음 턴 예보가 보인다. 규칙 검사는 `node tests/modern.js`, 아이콘 검사는 `node tests/icons.js`, 화면 투영·모형 검사는 `node tests/view.js`.
 - **축척**: 헥스 1칸 ≈ 10km, 맵 약 250×220km, 1턴 ≈ 2일(25턴 ≈ 7주). 사거리·속도는 실제 무기 기준이다(`js/engine.js`의 `RG`).
   - 자주포 1~4, 다연장 2~8, 탄도미사일 3~30(전 지역), 순항미사일 30, 해안 대함 2~20, 대전차 1, FPV 1~2, 공격헬기 2, 대잠(호위함 3·구축함 2).
   - 지대공 8(저공 3), 탄도탄 요격 8, 공대공 6, 대레이더 6, 정밀유도폭탄 3. 레이더 15, 조기경보기 25(저공 10).
