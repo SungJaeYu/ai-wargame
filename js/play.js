@@ -401,14 +401,17 @@ const TOK=/점령|상실|제재|봉쇄|붕괴|전력 부족|완공|기반시설|
 /* 턴 결과를 카드 한 장으로 묶는다. 지도를 누르면 접히고, 카드를 누르면 전체 기록이 열린다 */
 let newsTm=0,newsAt=0;
 function toastTurn(e){
-  const vs=viewSide(),L=[],city={B:[],R:[]},sup={B:0,R:0},kill={B:0,R:0};
+  const vs=viewSide(),L=[],city={B:[],R:[]},loot={B:0,R:0},sup={B:0,R:0},kill={B:0,R:0};
   for(const r of e.res){
     const m=r.pol&&/^(.+?) 상실 · .+ 지지도 -([\d.]+)$/.exec(r.pol);
+    const g=r.pol&&/ 점령 · 물자 노획 자금 \+(\d+)$/.exec(r.pol);
     if(m){city[r.s].push(m[1]);sup[r.s]+=+m[2]}
+    else if(g)loot[r.s]+=+g[1];
     else if(r.pol&&TOK.test(r.pol)&&(!vs||r.s===vs||/점령|기반시설|방사능|붕괴|드론 기습/.test(r.pol)))L.push([r.pol,r.s]);
     if(r.at&&r.at.kill){const x=state.units.find(x=>x.id===r.at.t||x.sig===r.at.t);if(x){kill[x.s]++;if((isFac(x)||PRIO[x.k]>=7)&&(!vs||r.s===vs||x.s===vs))L.push([`${U[x.k].n} ${x.id} 격파 (${KIND[r.at.kind]||''})`,r.s])}}
   }
-  for(const s of['B','R']){const n=city[s].length;if(n)L.unshift([`${vs===foe(s)?'점령':vs?'상실':SN[s]+' 상실'}: ${city[s].slice(0,3).join(', ')}${n>3?` 외 ${n-3}곳`:''}${vs===foe(s)?'':` · 지지도 -${+sup[s].toFixed(1)}`}`,vs?vs===s?'bad':'good':s])}
+  for(const s of['B','R']){const n=city[s].length;if(n)L.unshift([`${vs===foe(s)?'점령':vs?'상실':SN[s]+' 상실'}: ${city[s].slice(0,3).join(', ')}${n>3?` 외 ${n-3}곳`:''}${vs===foe(s)?loot[vs]?` · 자금 +${loot[vs]}`:'':` · 지지도 -${+sup[s].toFixed(1)}`}`,vs?vs===s?'bad':'good':s])}
+  for(const s of['B','R'])if(state.dom?.[s]&&!state.over)L.unshift([`${SN[s]}이 거점 ${Math.round(share(s)*100)}% 장악. ${VIC.turns-state.dom[s]}턴 더 지키면 ${vs?vs===s?'승리':'패배':'승리'}`,vs?vs===s?'good':'bad':s]);
   const max=small()?3:5,el=$('news'),a=vs||'B',b=foe(a);
   if(!L.length&&!kill.B&&!kill.R){el.hidden=true;return}
   el.innerHTML=`<b>${e.t}턴 결과<span>${vs?`적 격파 ${kill[b]} · 아군 손실 ${kill[a]}`:`손실 청 ${kill.B} · 홍 ${kill.R}`}</span></b>${L.slice(0,max).map(([t,s])=>`<i class="${s}">${esc(t)}</i>`).join('')}${L.length>max?`<em>외 ${L.length-max}건 · 눌러서 전체 보기</em>`:''}`;
@@ -493,7 +496,12 @@ function renderHud(){
   $('wxTag').innerHTML=mode==='menu'?'':`<b class="${wxKey()}">${wxName()}</b> <small>다음 ${wxName(1)}</small>`;$('wx').className=mode==='menu'?'':wxKey()+' '+MAPS[state.map].look;
   const ph=$('phase');ph.textContent=replaying?'다시 보기':state.over?(state.over.w==='D'?'무승부':SN[state.over.w]+' 승리'):hum?`${SN[hum.s]} 명령 입력`:busy?'동시 실행 중':mode==='watch'?(running?'관전 중':'일시정지'):'대기';
   ph.classList.toggle('live',!!hum);
-  $('tbar').style.width=(state.over?100:(state.turn-1)/MAXT*100)+'%';$('res').classList.toggle('two',mode!=='menu'&&!vs);$('res').innerHTML=mode==='menu'?'':vs?chips(vs):chips('B',1)+'<i class="brk"></i>'+chips('R',1);
+  {const b=share('B')*100,r=share('R')*100,H=$('hold'),dm=state.dom||{B:0,R:0},s=dm.B?'B':dm.R?'R':null;
+    H.style.setProperty('--h',VIC.hold*100+'%');[...H.children].forEach((e,k)=>e.style.width=[b,100-b-r,r][k]+'%');H.hidden=mode==='menu';
+    const t=`거점 점유율 청군 ${Math.round(b)}%, 홍군 ${Math.round(r)}%. ${VIC.hold*100}%를 ${VIC.turns}턴 지키면 승리`;H.title=t;H.setAttribute('aria-label',t);
+    $('holdT').innerHTML=`거점 <b>${Math.round(b)}%</b> : <b>${Math.round(r)}%</b> · ${VIC.hold*100}%를 ${VIC.turns}턴 연속 지키면 승리`;
+    $('domT').hidden=!s||mode==='menu'||!!state.over;if(s){$('domT').textContent=`${SN[s]} 장악 ${dm[s]}/${VIC.turns}`;$('domT').className='phase dom '+s}}
+  $('res').classList.toggle('two',mode!=='menu'&&!vs);$('res').innerHTML=mode==='menu'?'':vs?chips(vs):chips('B',1)+'<i class="brk"></i>'+chips('R',1);
   $('endt').hidden=!hum;$('prodBtn').hidden=!hum;
   $('ord').hidden=!hum||replaying;if(hum){const n=idle().length;$('undo').disabled=!undo.length&&!hum.lock;$('undo').classList.toggle('lock',!undo.length&&!!hum.lock);$('undoN').textContent=undo.length||'';$('next').disabled=!n;$('nextN').textContent=n}
   $('spec').hidden=mode!=='watch';$('spd').hidden=mode==='menu'||replaying||mode!=='watch'&&!showing;$('skip').hidden=!showing||mode==='menu'||speed==='max'&&!replaying;
@@ -641,7 +649,10 @@ function renderRules(){
 <li>실행 순서: 방사·무장 설정 → 항공 이동 → 지상·해상 이동 → 작업 → 생산 주문 → 사격 → 항공 귀환.</li>
 <li>이동은 양쪽이 한 칸씩 동시에 움직인다. 적 부대가 있는 칸이나 적이 같은 순간 들어오려는 칸에 닿으면 둘 다 멈추고 조우전을 치른다(양측 동시 피해 70%). 선공·후공 이점이 없다.</li>
 <li>사격도 동시다. 각 부대는 사격 단계 시작 때의 전력으로 쏘고, 같은 단계에서 격파돼도 계획한 사격은 한다. 표적이 움직였거나 격파됐으면 다른 표적을 찾는다.</li>
-<li>승리: 적 수도 점령, 적 기동 부대 전멸, 적 지지도 0(정부 붕괴). ${MAXT}턴 안에 못 끝내면 장기전 휴전으로 무승부. 승점(도시 1, 수도 2, 매 턴)은 우세 지표로만 표시.</li>
+<li>승리: 적 수도 점령, 거점 장악, 적 기동 부대 전멸, 적 지지도 0(정부 붕괴).</li>
+<li>거점 장악: 거점 점수(마을 1, 도시·공업도시·항구·철도 거점 2, 수도 3)의 ${VIC.hold*100}% 이상을 ${VIC.turns}턴 연속 지키면 이긴다. 위쪽 띠가 점유율이고 흰 눈금이 기준선이다.</li>
+<li>${MAXT}턴까지 가면 매 턴 쌓인 거점 점수(승점)로 판정한다. 차이가 ${VIC.mg*100}% 미만이면 무승부.</li>
+<li>점령: 적 도시를 처음 점령하면 산업 1당 자금 ${VIC.loot}을 얻고 지지도가 오른다. 잃은 쪽은 마을 ${VIC.lose.town}, 도시 ${VIC.lose.city}, 공업도시·항구·수도 ${VIC.lose.big}만큼 지지도가 떨어진다.</li>
 <li>미사일 요격: 탄도미사일·정밀로켓 포대는 방어된 표적에 2발을 연사하고, 발마다 따로 요격된다. 요격 부대는 턴당 사격 횟수가 정해져 있어 여러 포대가 한꺼번에 쏘면 뚫린다(포화 공격). AI 전투기는 개전 제압 단계(공세 10턴, 방어 6턴)에 적 지대공·요격·레이더만 지상 표적으로 삼고 편대로 공격한다.</li>
 <li>킬체인: 탄도미사일·순항미사일·정밀로켓은 명령 때 좌표로 날아간다. 표적이 그 턴에 움직였는데 실시간 감시(정찰 무인기 시야, 특수부대 3칸, 인접 아군 기동 부대)가 없으면 빗나가고 탄만 쓴다. 시설·함정·참호 진지는 해당 없음.</li>
 <li>진지: 같은 칸에 머문 지상 부대는 매 턴 참호를 판다(최대 2단계, 단계마다 방어 +12%). 공병은 진지를 쌓는다(최대 3단계, 단계마다 방어 +18%, 4 지출). 진지는 그 칸을 차지한 쪽이 쓴다.</li>
@@ -740,7 +751,7 @@ function initMenu(){
 
 /* ---------- tutorial ---------- */
 const TUT=[
-  {t:'목표',b:'적 수도 점령, 적 지상군 전멸, 적 지지도 0 중 하나면 승리. 25턴이 지나면 휴전(무승부)이고 점수는 우세 판정용. 양측이 몰래 명령을 입력하고, 둘 다 확정하면 동시에 결과가 나온다.'},
+  {t:'목표',b:'적 수도를 점령하거나, 거점의 65%를 3턴 연속 지키거나, 적 지상군을 전멸시키거나, 적 지지도를 0으로 만들면 승리. 25턴이 지나면 승점으로 판정한다. 맨 위 띠가 거점 점유율이다. 양측이 몰래 명령을 입력하고, 둘 다 확정하면 동시에 결과가 나온다.'},
   {sel:'#res',t:'자원',b:'자금으로 생산, 유류는 이동·출격에 소모, 전력은 공장 가동률. 지지도가 0이 되면 패배. 병력은 인구에서 나오고 동원으로 늘린다. 국제 여론이 떨어지면 수입가가 오르고, 높으면 해외 원조가 들어온다.'},
   {sel:'#map',t:'지도',b:'색칠된 영역이 영토. 도시는 돈·병력을 만들고, 공장·정유소·발전소는 따로 표시된다. 칸에 마우스를 올리면 지형 방어 배수와 그 칸의 부대가 보인다. 두 손가락이나 휠로 확대하고 끌어서 움직인다. "표시"에서 부대를 입체 모형이나 기호로 바꾼다.'},
   {sel:'#map',t:'부대 선택',b:'아군 부대를 하나 누른다. 보병·기갑 같은 지상군부터 시작하면 쉽다.',w:'부대를 선택하면 다음으로 넘어간다',ok:()=>hum&&hum.sel},

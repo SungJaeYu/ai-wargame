@@ -12,9 +12,8 @@
 </head>
 <body>
 <header class="hud" id="hud">
-  <div class="brand"><b>합동전</b><span id="turnTag">턴 1/25</span><span id="wxTag" title="날씨와 다음 턴 예보"></span><span id="phase" class="phase"></span></div>
+  <div class="brand"><b>합동전</b><span id="turnTag">턴 1/25</span><span id="wxTag" title="날씨와 다음 턴 예보"></span><span id="domT" class="phase dom" hidden></span><span id="phase" class="phase"></span></div>
   <div class="res" id="res"></div>
-  <i id="tbar" aria-hidden="true"></i>
 </header>
 <div class="acts" id="acts">
   <button id="prodBtn" class="hb" hidden>생산 <kbd>P</kbd></button>
@@ -41,6 +40,7 @@
       <image id="gnd" preserveAspectRatio="none"/><g id="ltr"></g><g id="ls"></g><g id="lt"></g><g id="lo"></g><g id="lu"></g><g id="ln"></g><g id="lf"></g>
     </svg>
     <div id="wx" aria-hidden="true"></div>
+    <div id="hold" role="img"><i class="B"></i><i class="N"></i><i class="R"></i></div>
     <details class="layers" id="layers"><summary>표시</summary><div>
       <label><input type="checkbox" id="lyMdl" checked> 입체 모형</label>
       <label><input type="checkbox" id="lyTerr" checked> 영토</label>
@@ -71,6 +71,7 @@
         <div class="sc R"><span class="nm">홍군</span><span class="ct" id="ctR"></span><b id="vpR">0</b><span class="mini" id="stR"></span></div>
         <div class="vb"><i id="vbB"></i><i id="vbR"></i></div>
         <div class="tk" id="tk"></div>
+        <p id="holdT"></p>
       </div>
       <div id="log"></div>
     </section>

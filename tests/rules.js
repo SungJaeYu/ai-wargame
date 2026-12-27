@@ -26,7 +26,14 @@ for(const[map,sd]of[['coast',1],['delta',5],['mount',3]]){WG.reset(sd,map);for(l
 }}
 /* 3. 마을 이름: 한 맵에서 겹치지 않고, 같은 번호면 늘 같다 */
 let maps=0;for(const m of MAPK)for(let s=1;s<=40;s++){maps++;const n=genMap(s,m).cities.map(c=>c.n);if(new Set(n).size!==n.length||n.some(x=>!x))B('지명이 겹치거나 비어 있음',m+s+' '+n.join(','));if(n.join()!==genMap(s,m).cities.map(c=>c.n).join())B('같은 번호인데 지명이 다름',m+s)}
+/* 4. 승패: 거점 장악, 판정승, 노획 */
+{const give=(s,p)=>{const L=[...state.cities].filter(c=>!c.hq).sort((a,b)=>cityPt(b)-cityPt(a));for(const c of L)if(share(s)<p)c.o=s},fresh=()=>{WG.reset(11,'plain');for(const u of state.units)if(MAN.has(u.k))u.dg=0},ck=(ok,k)=>{if(!ok)B(k,JSON.stringify([state.turn,state.dom,state.over,share('B')]))};
+ fresh();ck(Math.abs(share('B')-share('R'))<.001,'시작 점유율이 양쪽 같지 않음');give('B',VIC.hold);ck(share('B')>=VIC.hold,'시험 준비 실패');
+ const m0=state.eco.B.m;endTurn();const got=state.pev.filter(x=>/노획/.test(x.pol||'')).length;ck(got>0,'점령 노획이 없음');ck(state.dom.B===1&&!state.over,'장악 1턴째 계산');
+ const c=state.cities.find(c=>c.home==='R'&&c.o==='B');c.o='R';endTurn();const keep=state.dom.B;c.o='B';state.pev=[];endTurn();ck(!state.pev.some(x=>x.pol===c.n+' 점령 · 물자 노획 자금 +'+c.ind*VIC.loot),'같은 도시를 두 번 노획함');
+ if(share('B')>=VIC.hold){if(keep)ck(state.dom.B===3&&state.over?.w==='B','3턴 연속 장악인데 안 끝남');else{ck(state.dom.B===1,'끊긴 뒤 다시 세지 않음');endTurn();ck(!state.over,'장악 2턴째에 끝남');endTurn();ck(state.over?.w==='B'&&/거점 장악/.test(state.over.how),'3턴 연속 장악인데 안 끝남')}}
+ for(const[b,r,w]of[[300,200,'B'],[200,300,'R'],[251,249,'D']]){fresh();state.turn=MAXT;state.vp={B:b,R:r};endTurn();ck(state.over?.w===w,'마지막 턴 판정 '+w)}}
 return{turns,acts,fixed,maps,bad}})()`);
 const ks=Object.keys(r.bad);
 if(ks.length){console.error('FAIL',ks.map(k=>`${k} ${r.bad[k].length}건: ${r.bad[k].slice(0,3).join(' / ')}`).join('\n     '));process.exit(1)}
-console.log(`ok  고정 유닛 ${r.fixed}종 이동 불가, 무작위 명령 ${r.acts}회·${r.turns}턴 규칙 위반 없음, 맵 ${r.maps}개 지명 겹침 없음`);
+console.log(`ok  고정 유닛 ${r.fixed}종 이동 불가, 무작위 명령 ${r.acts}회·${r.turns}턴 규칙 위반 없음, 맵 ${r.maps}개 지명 겹침 없음, 승패 판정 확인`);

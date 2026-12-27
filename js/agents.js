@@ -56,7 +56,7 @@ function obsOf(s){
   return{
     turn:state.turn,maxTurn:MAXT,map:state.map,weather:wxKey(),forecast:wxKey(1),side:s,over:state.over,
     eco:{money:e.m,income:e.inc,upkeep:e.upk,oil:e.oil,power:e.pw,powerDemand:e.pd,powerRatio:+e.pr.toFixed(2),support:+e.sup.toFixed(1),intl:+e.intl.toFixed(1),priceMult:pm(s),sanctioned:sanc(s),blockade:!!e.blk,munitions:{...e.mu},manpower:e.mp,manpowerGain:e.mpg,mobilization:e.mob||0,aid:e.aid||0},
-    vp:{...state.vp},
+    vp:{...state.vp},hold:{B:share('B'),R:share('R'),need:VIC.hold,streak:{...(state.dom||{B:0,R:0})},turns:VIC.turns}, // 거점 점유율과 장악 연속 턴
     fort:{...(state.fort||{})},
     own:alive(s).map(u=>({id:u.id,k:u.k,hex:u.i,hp:u.hp,dig:u.i===u.dI?(u.dg||0):0,maxHp:U[u.k].hp,landed:!!u.ld,maint:u.mt||0,fuel:u.fu,emit:!!u.em,mag:{...(u.mz||{})},stores:u.st?[...u.st]:null,moved:!!u.mv,mines:u.mn||0,...(u.k==='wing'?{runway:u.rw||0,shelter:u.hs||0,dispersed:!!u.dis}:{})})),
     killzone:[...kzSeen(s)].map((v,i)=>[i,+v.toFixed(2)]).filter(x=>x[1]>0),
@@ -103,7 +103,7 @@ function sanitize(rec,s){
 function policyAgent(name,fn){
   AGENTS[name]={n:name,d:'사용자 정책',plan:s=>{let r={};try{r=fn(obsOf(s),legalOf(s),{N,W,H,dist,lab,MU,U,params:PDEF,rule:(base,over)=>planAI(s,base==='A'?'A':'D',over||{}).rec})||{}}catch(e){r={}}return{rec:sanitize(r,s),items:[]}}};
 }
-function scoreOf(s){const o=foe(s),e=state.eco;return state.vp[s]-state.vp[o]+(e[o].lost-e[s].lost)/10}
+function scoreOf(s){const o=foe(s),e=state.eco;return(state.vp[s]-state.vp[o])/2+(e[o].lost-e[s].lost)/10}
 const WG={
   agents:AGENTS,
   maps:MAPS,

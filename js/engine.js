@@ -636,6 +636,11 @@ function fight(a,e,kind){
   checkOver();updateSeen();
   return{kind,d:x.d,r:x.r,sup:x.sup,kill:e.hp<=0,lost:a.hp<=0&&kind!=='kami',ex,rev:reveal};
 }
+/* 승패: 거점 점수(마을 1 · 도시·공업도시·항구 2 · 수도 3). 전체의 hold 이상을 turns턴 연속 지키면 이긴다.
+   마지막 턴까지 가면 쌓인 승점으로 판정하고, 차이가 mg보다 작을 때만 비긴다.
+   loot: 적 도시를 처음 점령할 때 산업 1당 얻는 자금, lose: 도시를 잃을 때 지지도, cas·kil: 부대 값어치당 지지도 증감 */
+const VIC={hold:.65,turns:3,mg:.06,loot:6,lose:{town:3,city:5,big:9},gain:.6,cas:26,kil:36};
+const cityPt=c=>c.hq?3:c.kind==='town'?1:2,holdPt=s=>state.cities.reduce((a,c)=>a+(c.o===s?cityPt(c):0),0),share=s=>holdPt(s)/state.cities.reduce((a,c)=>a+cityPt(c),0);
 function checkOver(){if(state.over)return;for(const s of['B','R'])if(!state.units.some(u=>u.hp>0&&u.s===s&&MAN.has(u.k))){state.over={w:foe(s),how:`${SN[s]} 기동 부대 전멸`};return}}
 function baseU(id,s,k,i,x={}){
   const mz={};for(const t in MAG[k]||{})mz[t]=MAG[k][t];
@@ -794,8 +799,8 @@ function economy(){
     e.intl=Math.min(100,e.intl+(e.intl<70?1:0));
     for(const c of state.cities)if(c.o===s&&c.dmg>0)c.dmg=Math.max(0,c.dmg-.03);
   }
-  for(const u of state.units)if(u.hp<=0&&!state.dead[u.id]){state.dead[u.id]=1;const c=COST[u.k]||5,o=state.eco[u.s],f=state.eco[foe(u.s)];o.lost+=c;if(UNM.has(u.k))continue;o.sup=Math.max(0,o.sup-c/20);f.sup=Math.min(100,f.sup+c/30)}
-  for(const c of state.cities){const p=state.cown[c.i];if(p!==c.o){const w=c.kind==='town'?2:c.kind==='city'?4:7;if(c.o){const e=state.eco[c.o];e.sup=Math.min(100,e.sup+w*.6)}if(p){const e=state.eco[p];e.sup=Math.max(0,e.sup-w);state.pev.push({s:p,pol:`${c.n} 상실 · ${SN[p]} 지지도 -${w}`})}state.cown[c.i]=c.o}}
+  for(const u of state.units)if(u.hp<=0&&!state.dead[u.id]){state.dead[u.id]=1;const c=COST[u.k]||5,o=state.eco[u.s],f=state.eco[foe(u.s)];o.lost+=c;if(UNM.has(u.k))continue;o.sup=Math.max(0,o.sup-c/VIC.cas);f.sup=Math.min(100,f.sup+c/VIC.kil)}
+  for(const c of state.cities){const p=state.cown[c.i];if(p!==c.o){const w=VIC.lose[c.kind]||VIC.lose.big;if(c.o){const e=state.eco[c.o];e.sup=Math.min(100,e.sup+w*VIC.gain);if(c.home&&c.home!==c.o&&!c.lt){c.lt=1;const g=c.ind*VIC.loot;e.m+=g;state.pev.push({s:c.o,pol:`${c.n} 점령 · 물자 노획 자금 +${g}`})}}if(p){const e=state.eco[p];e.sup=Math.max(0,e.sup-w);state.pev.push({s:p,pol:`${c.n} 상실 · ${SN[p]} 지지도 -${w}`})}state.cown[c.i]=c.o}}
   for(const s of['B','R']){const e=state.eco[s];
     if(e.sup<40&&!e.wP){e.wP=1;state.pev.push({s,pol:'반전 여론 확산: 세수 감소'+(e.sup<25?', 생산 지연':'')})}else if(e.sup>=45)e.wP=0;
     if(e.intl<40&&!e.wS){e.wS=1;state.pev.push({s,pol:`국제 제재 발동: 수입 감소, 첨단 장비 구매 금지, 수입 물가 ×${pm(s)}`})}else if(e.intl>=45)e.wS=0;
@@ -935,8 +940,9 @@ function endTurn(){
   economy();
   bump();updateSeen();checkOver();
   if(state.over)return;
-  for(const c of state.cities)if(c.o&&c.kind!=='town')state.vp[c.o]+=c.hq?2:1;
-  if(state.turn>=MAXT){const b=state.vp.B,r=state.vp.R;state.over={w:'D',how:`${MAXT}턴 장기전 · 휴전(무승부) · 승점 ${b} : ${r}`,lead:b>r?'B':r>b?'R':'D'};return}
+  const dom=state.dom??={B:0,R:0};
+  for(const s of['B','R']){state.vp[s]+=holdPt(s);dom[s]=share(s)>=VIC.hold?dom[s]+1:0;if(dom[s]>=VIC.turns){state.over={w:s,how:`${SN[s]} 거점 장악(${Math.round(share(s)*100)}%, ${VIC.turns}턴 유지)`};return}}
+  if(state.turn>=MAXT){const b=state.vp.B,r=state.vp.R,w=Math.abs(b-r)>=(b+r)*VIC.mg?b>r?'B':'R':'D';state.over={w,how:`${MAXT}턴 종료 · ${w==='D'?'휴전(무승부)':'판정승'} · 승점 ${b} : ${r}`,lead:b>r?'B':r>b?'R':'D'};return}
   state.turn++;
   for(const z of state.units){if(z.hp<=0)continue;if(['sam','shd','ddg','ffg'].includes(z.k))z.sh=2;if(z.k==='abm'||z.k==='itc')z.sh=3;z.rx=0;z.gn=0}
   bump();updateSeen();
@@ -957,9 +963,9 @@ function planState(s){
 /* 규칙 AI 파라미터: 스타일별 기본값 + 에이전트별 덮어쓰기 */
 const PDEF={
   A:{adv:1.6,terr:6,thr:1.5,atkM:1.6,city:14,hqDef:8,infDef:2,cmdP:1,supP:1.5,airRisk:4,airThr:2,lmThr:12,mslThr:12,strM:1,teamThr:4,civA:.8,civI:2,spgHold:0,samAgg:1,airIdle:1,
-     pres:0,reserve:6,muR:.8,manCap:12,fill:50,maxBuy:3,nSpg:2,nMlrs:2,nMsl:3,nSam:2,nShd:2,nAtg:2,nFpv:2,nLm:2,ftrX:1,nEww:1,nBmb:1,bmbM:70,cybM:45,fillK:0,oilLo:45,facW:0,facCap:0,nCp:2,ftrCap:6,mobLo:8,mobHi:40,mobSup:50,fortThr:9,digStay:1,focus:1.2,focusF:4,dead:8,deadT:10,deadX:0,nav:1,kz:8,night:1,nItc:1,covM:60,shel:1,dis:0,abW:10,gps:0,smn:1,grd:2,itr:1.5,raid:2,raidE:4,prs:1,hqK:10,kb:1,pwF:1,subW:20},
+     pres:0,reserve:6,muR:.8,manCap:12,fill:50,maxBuy:3,nSpg:2,nMlrs:2,nMsl:3,nSam:2,nShd:2,nAtg:2,nFpv:2,nLm:2,ftrX:1,nEww:1,nBmb:1,bmbM:70,cybM:45,fillK:0,oilLo:45,facW:0,facCap:0,nCp:2,ftrCap:6,mobLo:8,mobHi:40,mobSup:50,fortThr:9,digStay:1,focus:1.2,focusF:4,dead:8,deadT:10,deadX:0,nav:1,kz:8,night:1,nItc:1,covM:60,shel:1,dis:0,abW:10,gps:0,smn:1,grd:2,itr:1.5,raid:2,raidE:4,prs:1,hqK:10,kb:1,pwF:1,subW:20,domK:0,domA:0,domG:0},
   D:{adv:1.1,terr:12,thr:3,atkM:1,city:14,hqDef:16,infDef:4,cmdP:2,supP:1.5,airRisk:7,airThr:4,lmThr:16,mslThr:16,strM:1.3,teamThr:6,civA:1.6,civI:5,spgHold:1,samAgg:0,airIdle:0,
-     pres:45,reserve:6,muR:.8,manCap:14,fill:50,maxBuy:3,nSpg:2,nMlrs:1,nMsl:2,nSam:2,nShd:2,nAtg:3,nFpv:2,nLm:2,ftrX:0,nEww:0,nBmb:0,bmbM:70,cybM:999,fillK:1,oilLo:45,facW:0,facCap:0,nCp:2,ftrCap:5,mobLo:12,mobHi:45,mobSup:45,fortThr:4,digStay:3,focus:0,focusF:0,dead:5,deadT:6,deadX:0,nav:1,kz:12,night:1,nItc:2,covM:90,shel:2,dis:1,abW:6,gps:1,smn:1,grd:2,itr:1.5,raid:0,raidE:4,prs:1,hqK:10,kb:1,pwF:1,subW:20}
+     pres:45,reserve:6,muR:.8,manCap:14,fill:50,maxBuy:3,nSpg:2,nMlrs:1,nMsl:2,nSam:2,nShd:2,nAtg:3,nFpv:2,nLm:2,ftrX:0,nEww:0,nBmb:0,bmbM:70,cybM:999,fillK:1,oilLo:45,facW:0,facCap:0,nCp:2,ftrCap:5,mobLo:12,mobHi:45,mobSup:45,fortThr:4,digStay:3,focus:0,focusF:0,dead:5,deadT:6,deadX:0,nav:1,kz:12,night:1,nItc:2,covM:90,shel:2,dis:1,abW:6,gps:1,smn:1,grd:2,itr:1.5,raid:0,raidE:4,prs:1,hqK:10,kb:1,pwF:1,subW:20,domK:0,domA:0,domG:0}
 };
 const FILLK=[['arm','ifv'],['inf','atg'],['ifv','spg'],['arm','mlrs'],['inf','fpv']];
 let AP=null;
@@ -990,7 +996,9 @@ const opAx=s=>state.op&&state.op[s]?state.op[s].ax:-1;
 const canCap=k=>U[k].d==='g'&&U[k].mv>0&&k!=='dcy';
 const GRDC={inf:0,eng:1.2,mar:.8,abn:.8,ifv:1.2,arm:2.2};
 function aiDuty(s){
-  const P=AP,D={};state.__duty=D;state.__gap=0;if(!P)return;
+  const P=AP,D={};state.__duty=D;state.__gap=0;state.__dm=0;if(!P)return;
+  /* 거점 장악 승리가 가까우면(어느 쪽이든) 도시를 더 급하게 본다. 도시 주인은 양측 모두 볼 수 있는 정보다 */
+  {const f=share(foe(s)),m=share(s),h=VIC.hold;state.__dm=(state.dom?.[foe(s)]>0||f>=h-.05)?1:m>=h-.1?.7:0}
   const hc=state.cities.find(c=>c.hq===s),hq=hc.i,eh=base(foe(s)),me=alive(s).filter(u=>MAN.has(u.k)),eta=(u,g)=>gdist(g,u.k)[u.i]/U[u.k].mv,free=()=>me.filter(u=>!D[u.id]);
   const en=[...visP(s).filter(e=>canCap(e.k)&&!e.cr&&!isA(e)).map(e=>({i:e.i,k:e.k,hp:e.hp||8})),...ghosts(s).filter(g=>!g.a&&canCap(g.k)).map(g=>({i:g.i,k:g.k,hp:g.hp||8,g:1}))].filter(e=>U[e.k].atk>0);
   if(P.grd>0&&hc.o===s){
@@ -1197,16 +1205,17 @@ function decideG(u,sty){
   const tg=state.cities.filter(c=>c.o!==s),hq=state.cities.find(c=>c.hq===s);
   const hqT=fg.some(e=>MAN.has(e.k)&&dist(e.i,hq.i)<=4)||gh.some(g=>MAN.has(g.k)&&dist(g.i,hq.i)<=3);
   let best=null;const fgN=fg.filter(e=>dist(e.i,u.i)<=U[u.k].mv+2);
-  const ax=P.focus>0?opAx(s):-1,uy=u.i/W|0,band=(isSea()?[[0,5],[6,10],[11,LH-1]]:[[0,6],[7,13],[14,H-1]])[ax]||null,far=band&&u.k!=='abn'&&(uy<band[0]-3||uy>band[1]+3),J=(state.__duty||{})[u.id],hurt=1-u.hp/U[u.k].hp,wnd=(P.prs||0)*(J&&J.t==='grd'?0:hurt),adv=P.adv*(far?.5:1)*Math.max(.2,1-wnd*.7),dstay=P.digStay*(far?2:1);
+  const ax=P.focus>0?opAx(s):-1,uy=u.i/W|0,band=(isSea()?[[0,5],[6,10],[11,LH-1]]:[[0,6],[7,13],[14,H-1]])[ax]||null,far=band&&u.k!=='abn'&&(uy<band[0]-3||uy>band[1]+3),J=(state.__duty||{})[u.id],hurt=1-u.hp/U[u.k].hp,wnd=(P.prs||0)*(J&&J.t==='grd'?0:hurt),adv=P.adv*(1+(P.domA||0)*(state.__dm||0))*(far?.5:1)*Math.max(.2,1-wnd*.7),dstay=P.digStay*(far?2:1);
   for(const h of[u.i,...R.D]){
     const t=state.m[h],c=cityAt(h),inC=h===u.i||cmdAt(s,h);let sc=0,why='';
-    if(c&&c.o!==s){sc+=c.hq?60:P.city;why=`${c.n} 점령`}
+    if(c&&c.o!==s){sc+=c.hq?60:P.city*(1+(P.domK||0)*(state.__dm||0));why=`${c.n} 점령`}
     if(P.facCap){const f=state.units.find(x=>x.i===h&&x.hp>0&&x.s!==s&&isFac(x));if(f){sc+=P.facCap;why=`${U[f.k].n} 점령`}}
     if(J){const d=gdist(J.g,u.k)[h];
       if(J.t==='grd')sc-=Math.max(0,d-J.r)*(J.r?8:30);
       else sc-=(J.t==='itr'?Math.max(0,d-1)*P.itr:d*P.raid)}
     if(tg.length&&(!J||J.t==='itr'&&P.itr<adv))sc-=Math.min(...tg.map(c=>(P.nav?gdist(c.i,u.k)[h]:dist(h,c.i))*(c.hq?1.3:1)*(ax<0||axOf(c.i)===ax?1:1+P.focus)))*adv;
     if(c&&c.o===s&&u.k==='inf'){sc+=fg.filter(e=>dist(e.i,h)<=4).length*P.infDef+(c.hq&&hqT?P.hqDef:0);if(c.hq&&hqT)why='본부 방어'}
+    if(P.domG&&state.__dm&&c&&c.o===s&&MAN.has(u.k)&&fg.some(e=>MAN.has(e.k)&&dist(e.i,h)<=5))sc+=P.domG*state.__dm*cityPt(c);
     sc+=(T[t].d-1)*P.terr+fortL(h)*FORT_B*P.terr*2.5;
     if(h===u.i)sc+=(u.dg||0)*dstay;
     const thr=gThreat(u,h,fg);sc-=thr*P.thr*(1+wnd);if(wnd>.3&&h===u.i&&thr<.4&&supAt(s,h))sc+=wnd*6;
