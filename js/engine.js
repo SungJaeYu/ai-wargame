@@ -1127,7 +1127,7 @@ function engOpts(u,ty){
   if(SMN[u.k])return smineOpts(u,ty);
   if(u.k==='wing')return ty==='has'&&(u.hs||0)<HAS_MAX&&state.eco[s].m>=HAS_C?[u.i]:[];
   if(u.k!=='eng'||ty==='load'||ty==='unload'||ty==='has'||ty==='smine'||ty==='sclr')return[];
-  if(ty==='bab'||ty==='bdp'){const b=BUILD[ty];if(state.eco[s].m<b.c)return[];return hs.filter(h=>!['w','s','c','v'].includes(state.m[h])&&!NOBLD.has(state.m[h])&&(state.m[h]!=='a'||!state.units.some(x=>x.hp>0&&x.k==='wing'&&x.i===h))&&!gu(h)&&(h===u.i?false:true)&&sideOf(h)!==foe(s))}
+  if(ty==='bab'||ty==='bdp'){const b=BUILD[ty];if(state.eco[s].m<b.c)return[];return hs.filter(h=>!['w','s','c','v'].includes(state.m[h])&&!NOBLD.has(state.m[h])&&(state.m[h]!=='a'||!state.units.some(x=>x.hp>0&&x.k==='wing'&&x.i===h))&&!gu(h)&&h!==u.i&&!state.units.some(x=>x.hp>0&&isFac(x)&&x.i===h)&&sideOf(h)!==foe(s))}
   if(BUILD[ty]&&ty!=='bab'&&ty!=='bdp'){const b=BUILD[ty];if(state.eco[s].m<b.c)return[];const st=h=>state.units.some(x=>x.hp>0&&(isFac(x)||['site','wing','dep'].includes(x.k))&&x.i===h);return hs.filter(h=>h!==u.i&&!['w','s','c','v','a','b'].includes(state.m[h])&&!NOBLD.has(state.m[h])&&!st(h)&&!gu(h)&&sideOf(h)===s&&!visP(s).some(x=>MAN.has(x.k)&&dist(x.i,h)<=3))}
   if(ty==='fort'){state.fort??={};return state.eco[s].m<FORT_C?[]:hs.filter(h=>land(h)&&state.m[h]!=='b'&&state.m[h]!=='e'&&fortL(h)<FORT_MAX&&!state.units.some(x=>x.hp>0&&x.s!==s&&isG(x)&&x.i===h))}
   if(ty==='rep')return state.eco[s].m<4?[]:hs.filter(h=>state.units.some(x=>x.hp>0&&x.s===s&&(isFac(x)||x.k==='wing'||x.k==='dep')&&x.i===h&&(x.hp<U[x.k].hp||x.rw>0)));

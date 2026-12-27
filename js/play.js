@@ -95,6 +95,7 @@ async function onHex(i){
   if(mine.length&&!(su&&su.hp>0&&!isA(su)&&!su.mv&&reach(su).D.has(i)&&!mine.some(isFac)&&false)){const ix=mine.findIndex(x=>x.id===hum.sel);hum.sel=mine[(ix+1)%mine.length].id;hum.mode=null;renderAll();return}
   if(!su||su.hp<=0)return;
   if(isA(su)){const rem=mvOf(su)-su.mp;if(rem>0&&dist(su.i,i)<=rem){const m=moveA(su,i);if(m.blk){toast(`${su.id}: ${m.note}`);return}await doAct({u:su.id,k:su.k,mv:`${lab(m.from)}→${lab(m.to)}`,shots:m.shots,note:m.note,why:''})}return}
+  if(!U[su.k].mv){toast(`${su.id} ${U[su.k].n}: 고정 시설이라 옮길 수 없다`);return}
   if(!su.mv){const R=reach(su);if(R.noOil){toast(`${su.id}: 유류 부족, 이동 불가`);return}if(R.D.has(i)){const m=moveG(su,i,R);await doAct({u:su.id,k:su.k,mv:`${lab(m.from)}→${lab(m.to)}`,note:[m.note,m.cap].filter(Boolean).join(', '),why:''})}}
 }
 function endHuman(){if(!hum||act)return;const h=hum;hum=null;closeProd();h.res()}
@@ -198,7 +199,7 @@ function drawOverlay(){
     if(u&&u.hp>0&&!isFac(u)){let d='';
       if(hum.mode){for(const j of engOpts(u,hum.mode))d+=hexD(j,S-4);h+=`<path class="ea" d="${d}"/>`}
       else{
-        if(isA(u)){const rem=u.ld&&(u.mt||abase(u.s)<0||!oilOk(u))?0:mvOf(u)-u.mp;if(rem>0)for(let j=0;j<N;j++)if(j!==u.i&&dist(u.i,j)<=rem)d+=hexD(j,S-4)}
+        if(isA(u)){const rem=noFly(u)?0:mvOf(u)-u.mp;if(rem>0)for(let j=0;j<N;j++)if(j!==u.i&&dist(u.i,j)<=rem)d+=hexD(j,S-4)}
         else if(!u.mv)for(const j of reach(u).D)d+=hexD(j,S-4);
         if(d)h+=`<path class="mv" d="${d}"/>`;
         for(const e of visE(u.s))if(atkKind(u,e))h+=place(PX(e.i),PY(e.i,air(e)?ALT:2),PS(e.i),`<ellipse class="tg" rx="27" ry="${air(e)?22:18}"/><path class="tgx" d="M-33 0h9M33 0h-9M0 ${air(e)?-28:-24}v8M0 ${air(e)?28:24}v-8"/>`);
@@ -208,6 +209,7 @@ function drawOverlay(){
   const sh=hum?hum.sel:insp;if(sh){const u=byId(sh);if(u&&u.hp>0)h+=`<path class="pl" d="${hexD(u.i,S-1.5)}"/>`}
   $('lo').innerHTML=h;
 }
+const noFly=u=>u.ld&&(u.mt||abase(u.s)<0||!oilOk(u)||rwShut(u)||wx().gnd&&SMALL.has(u.k));
 const PSLOT=[[-14,-14],[14,-14],[-20,2],[20,2],[-11,17],[11,17],[0,-21]];
 const SLABK=k=>FIC(k)||k==='wing'||k==='dep'||k==='site';
 /* 부대가 서는 화면 위치. 시설·도시가 있는 칸에서는 앞쪽으로 나와 선다 */
@@ -442,6 +444,8 @@ function renderHud(){
   $('spd').value=speed;$('vw').value=view;
 }
 const renderCtl=renderHud;
+/* 이번 턴에 닿는 가장 가까운 아군 항구 */
+function homePort(u){if(cityAt(u.i)?.port)return-1;const D=reach(u).D;return state.cities.filter(c=>c.port&&c.o===u.s&&D.has(c.i)).map(c=>c.i).sort((a,b)=>dist(a,u.i)-dist(b,u.i))[0]??-1}
 function ucardHtml(u){
   const vs=viewSide(),own=!vs||u.s===vs,st=[];const w=x=>`<span class="w">${x}</span>`;
   if(isA(u))st.push(u.ld?(u.mt===1?'정비 대기':u.mt===2?'재무장 중':'착륙'):`공중 · 연료 ${u.fu}/${fuelMax(u)}`);
@@ -462,10 +466,11 @@ function ucardHtml(u){
     if(canNi(u)||u.ni&&!u.mv)ab+=`<button data-c="ni"${u.ni?' class="on"':''} title="이동력 절반, 드론 피격 위험 35%로 감소, 근접 공격 ×0.8">야간 이동</button>`;
     if(u.k==='wing')ab+=`<button data-c="dis"${u.dis?' class="on"':''} title="주기 항공기 방어 ×1.5, 정비 부품 생산 절반">항공기 분산</button>`;
     if(isA(u)&&!u.ld&&abase(u.s)>=0&&mvOf(u)-u.mp>0)ab+=`<button data-c="rtb">기지 귀환</button>`;
+    if(isN(u)&&!u.mv&&homePort(u)>=0)ab+=`<button data-c="port" title="다른 배가 정박해 있어도 들어간다">항구 입항</button>`;
     if(isF(u)&&u.ld&&(u.mt||!u.mv))ab+=Object.keys(loOf(u)).map(k=>`<button data-l="${k}" title="${loTxt(loOf(u)[k])}"${u.nl&&u.nl.join()===loOf(u)[k].join()?' class="on"':''}>${LON[k]}</button>`).join('');
     if(engCan(u))ab+=Object.keys(ENGA).filter(ty=>engOpts(u,ty).length).map(ty=>`<button data-a="${ty}"${hum.mode===ty?' class="on"':''}>${ENGA[ty]}${BUILD[ty]?` ${BUILD[ty].c}`:ty==='fort'?` ${FORT_C}`:ty==='has'?` ${HAS_C}`:''}</button>`).join('');
   }
-  const hint=hum&&u.s===hum.s?(hum.mode?`노란 칸을 눌러 ${ENGA[hum.mode]}`:isFac(u)?'고정 시설: 옮길 수 없다. 공병이 복구한다.':'흰 칸은 이동, 빨간 원은 공격 가능. 같은 칸을 다시 누르면 다른 부대.'):'';
+  const hint=hum&&u.s===hum.s?(hum.mode?`노란 칸을 눌러 ${ENGA[hum.mode]}`:!U[u.k].mv?`고정 시설: 옮길 수 없다.${u.k==='site'?'':' 공병이 복구한다.'}`:'흰 칸은 이동, 빨간 원은 공격 가능. 같은 칸을 다시 누르면 다른 부대.'):'';
   const mates=state.units.filter(x=>x.hp>0&&!x.cr&&x.i===u.i&&(!vs||x.s===vs||sees(vs,x)&&idd(vs,x))&&(!hum||x.s===hum.s));
   const stk=mates.length>1?`<div class="stk">${mates.map(x=>`<button data-s="${x.id}" class="${x===u?'on':''}${x.ld&&x.mt?' mt':''}" title="${x.id} ${U[x.k].n} ${x.hp}/${U[x.k].hp}${x.ld?x.mt?' · 정비 중':' · 출격 가능':''}">${iconSvg(x.k,x.s,32)}<em>${SHORT[x.k]||U[x.k].n}</em></button>`).join('')}</div>`:'';
   return stk+`<img class="cm" src="${modelImg(u.k,u.s).u}" alt=""><button class="cx" data-x aria-label="선택 해제">✕</button><h4>${iconSvg(u.k,u.s,30)}${u.id} ${U[u.k].n}<small>${lab(u.i)} ${T[state.m[u.i]].n} · 공 ${U[u.k].atk} 방 ${U[u.k].def}</small></h4><div class="hpb"><i style="width:${u.hp/U[u.k].hp*100}%;background:${u.hp/U[u.k].hp<.35?'var(--bad)':u.hp/U[u.k].hp<.7?'#e9b04f':'var(--ok)'}"></i></div><div class="st"><span>HP ${u.hp}/${U[u.k].hp}</span>${st.map(x=>`<span>${x}</span>`).join('')}${warn.map(w).join('')}</div>${ab?`<div class="ab">${ab}</div>`:''}${hint?`<p>${hint}</p>`:''}`;
@@ -536,6 +541,7 @@ function renderBanner(){
 }
 function renderAll(){
   if(!state)return;
+  if(hum&&!replaying)state.over=null;   // 명령 입력 중의 점령·격파는 예상일 뿐이다. 승패는 동시 실행 뒤에 정한다
   if(state.mapv!==drawnV)drawTerrain();
   $('map').classList.toggle('symm',!lyMdl);$('map').classList.toggle('nolbl',!lyLbl);$('map').classList.toggle('norng',!lyRng);
   drawTerritory();drawScars();drawOverlay();drawUnits();renderHud();renderScore();renderCard();
@@ -725,6 +731,7 @@ $('ucard').addEventListener('click',async ev=>{
   else if(c&&(c.dataset.c==='ni'||c.dataset.c==='dis')){const r={u:u.id,k:u.k,why:''};if(c.dataset.c==='ni')setNi(u,!u.ni,r);else setDis(u,!u.dis,r);hum.e.items.push(r);renderAll()}
   else if(a&&a.dataset.a==='has'){const r=engDo(u,'has',u.i);await doAct({u:u.id,k:u.k,act:r.txt,err:r.err,why:''})}
   else if(c&&c.dataset.c==='rtb'){const m=moveA(u,abase(u.s,u.i));await doAct({u:u.id,k:u.k,mv:`${lab(m.from)}→${lab(m.to)}`,shots:m.shots,note:m.note,why:'기지 귀환'})}
+  else if(c&&c.dataset.c==='port'){const h=homePort(u);if(h<0||u.mv)return;const m=moveG(u,h,reach(u));await doAct({u:u.id,k:u.k,mv:`${lab(m.from)}→${lab(m.to)}`,note:m.note,why:'입항'})}
   else if(l){const r=setLoadout(u,loOf(u)[l.dataset.l]);hum.e.items.push({u:u.id,k:u.k,act:r.txt,err:r.err,why:''});renderAll()}
   else if(a){hum.mode=hum.mode===a.dataset.a?null:a.dataset.a;renderAll()}
 });

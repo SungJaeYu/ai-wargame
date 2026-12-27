@@ -16,7 +16,7 @@
 - `python/wargame_env.py` — Python Gym 스타일 래퍼 (유닛 단위 명령)
 - `python/macro_env.py`, `python/train_reinforce.py` — 강화학습 베이스라인 (작전 태세 선택, numpy만 사용)
 - `tools/tune.js`(진화), `tools/surface.js`(반응표면), `tools/validate.js` — 규칙 AI 파라미터 탐색·검증. 탐색 범위는 `tools/space.js`
-- `tests/ai.js`, `tests/modern.js`, `tests/icons.js`, `tests/view.js` — 검사
+- `tests/ai.js`, `tests/modern.js`, `tests/rules.js`(무작위 명령으로 규칙 위반 찾기), `tests/icons.js`, `tests/view.js` — 검사
 
 ## 실행
 

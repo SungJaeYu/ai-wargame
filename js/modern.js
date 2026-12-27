@@ -48,7 +48,8 @@ function kzHit(u,k=1){
 }
 /* 3. 야간 이동: 이동력 절반, 드론 피격 위험 ×.35, 같은 턴 근접 공격 ×.8 */
 const canNi=u=>isG(u)&&U[u.k].mv>0&&!u.mv&&!u.fi&&!u.cr;
-const mvG=u=>{const m=Math.max(1,U[u.k].mv-(wx().gnd&&VEH.has(u.k)?1:0));return u.ni?Math.ceil(m/2):m};
+/* 이동력 0(비행단·보급기지·건설 현장·공장·발전소)은 어떤 경우에도 움직이지 않는다 */
+const mvG=u=>{if(!U[u.k].mv)return 0;const m=Math.max(1,U[u.k].mv-(wx().gnd&&VEH.has(u.k)?1:0));return u.ni?Math.ceil(m/2):m};
 function setNi(u,w,r){w=w?1:0;if((u.ni||0)===w)return;if(w&&!canNi(u)){r.err='야간 이동 불가';return}u.ni=w;if(REC)ord(u.id).ni=w;bump();r.act=w?'야간 이동으로 전환':'주간 이동으로 전환'}
 
 /* 4. 요격 드론: 값싼 드론으로 자폭드론·정찰기를 잡는다. 전투기·미사일은 못 잡는다 */
