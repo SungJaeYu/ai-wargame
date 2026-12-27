@@ -12,8 +12,50 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
 let skip=false,showing=false;
 const fxMs=()=>skip?0:SPD[speed];
 
+/* ---------- 이어하기·되돌리기 ----------
+   사람이 하는 판은 턴이 시작될 때와 명령을 내릴 때마다 저장한다. 확정한 뒤에 닫으면 그 명령 그대로 실행부터 잇는다 */
+const SAVEV=1,SAVEK='wg5-save';
+let undo=[],turn0='',pend=null;
+const freeze=st=>{const{log,...r}=st;return JSON.stringify(r)};
+function save(go=0){
+  if(mode!=='play'||!turn0)return;
+  const cur=state.log[0],log=state.log.filter(e=>!(e===cur&&!e.res.length)).slice(0,12);
+  const plan=REC&&(hum||go)?`{"s":"${state.__ps}","go":${go},"rec":${JSON.stringify(REC)},"items":${JSON.stringify(cur?.sides[state.__ps]?.items||[])},"st":${freeze(state)}}`:'null';
+  try{localStorage.setItem(SAVEK,`{"v":${SAVEV},"ctl":${JSON.stringify(ctl)},"map":"${state.map}","seed":${state.seed},"turn":${state.turn},"n":${hum?hum.e.items.length:0},"log":${JSON.stringify(log)},"plan":${plan},"st":${turn0}}`)}catch(e){}
+}
+const dropSave=()=>{turn0='';try{localStorage.removeItem(SAVEK)}catch(e){}};
+function saved(){try{const d=JSON.parse(localStorage.getItem(SAVEK)||'null');return d&&d.v===SAVEV&&d.st&&MAPS[d.map]&&['B','R'].every(s=>d.ctl[s]==='human'||AGENTS[d.ctl[s]])?d:null}catch(e){return null}}
+/* 지금까지 알아낸 적과 기뢰. 명령 뒤에 이것이 늘면 되돌릴 수 없다(공짜 정찰을 막는다) */
+function intel(s){const o=new Set();for(const e of state.units)if(e.s!==s){if(e.hp>0&&sees(s,e))o.add(e.id);if(idd(s,e))o.add('!'+e.id)}state.mines.forEach(m=>{if(m.s!==s&&m.kn[s])o.add('m'+m.i)});return o}
+/* 명령 하나를 내린다. 실제로 기록이 바뀐 명령만 되돌리기 목록에 넣는다 */
+async function order(fn){
+  if(!hum)return;
+  const h=hum,b={st:freeze(state),rec:JSON.stringify(REC),n:h.e.items.length,sel:h.sel},k0=intel(h.s);
+  await fn();
+  if(hum!==h||JSON.stringify(REC)===b.rec)return;
+  if([...intel(h.s)].some(x=>!k0.has(x))){undo=[];h.lock=1}else{h.lock=0;undo.push(b);if(undo.length>80)undo.shift()}
+  save();renderHud();
+}
+function undoLast(){
+  if(!hum||act||replaying)return;
+  if(!undo.length){toast(hum.lock?'새로 적을 발견한 명령이라 되돌릴 수 없다':'되돌릴 명령이 없다');return}
+  const b=undo.pop(),log=state.log;state=JSON.parse(b.st);state.log=log;REC=JSON.parse(b.rec);
+  const gone=hum.e.items.splice(b.n);hum.mode=null;hum.sel=b.sel&&byId(b.sel)?b.sel:null;
+  snap=1;bump();updateSeen();save();renderAll();if(!$('prod').hidden)renderProd();
+  const g=gone.find(x=>!x.err)||{},u=byId(g.u);toast(`되돌림: ${u?`${u.id} ${U[u.k].n} `:''}${g.mv||g.act||(g.at?'공격':'설정 변경')}`);
+}
+/* 아직 명령을 받지 않은 부대 */
+const idle=()=>hum?state.units.filter(u=>u.s===hum.s&&u.hp>0&&!u.cr&&U[u.k].mv&&!REC[u.id]&&!(isA(u)&&noFly(u))):[];
+function nextUnit(){
+  if(!hum||act||replaying)return;const L=idle();if(!L.length){toast('모든 부대에 명령을 내렸다');return}
+  hum.vis??=new Set();let c=L.filter(u=>!hum.vis.has(u.id)&&u.id!==hum.sel);if(!c.length){hum.vis.clear();c=L.filter(u=>u.id!==hum.sel);if(!c.length)c=L}
+  const at=hum.sel&&byId(hum.sel)?byId(hum.sel).i:base(hum.s),u=c.sort((a,b)=>dist(a.i,at)-dist(b.i,at))[0];
+  hum.vis.add(u.id);hum.sel=u.id;hum.mode=null;renderAll();showUnit(u);
+}
+
 /* ---------- turn flow ---------- */
 async function runTurn(id){
+  if(hasHuman()){turn0=freeze(state);undo=[]}
   const e={t:state.turn,sides:{},res:[],err:''};
   state.log.unshift(e);if(state.log.length>40)state.log.pop();
   state.ev={B:[],R:[]};state.pev=[];
@@ -21,10 +63,11 @@ async function runTurn(id){
   for(const s of['B','R'])if(ctl[s]!=='human'){const p=AGENTS[ctl[s]].plan(s);P[s]=p.rec;e.sides[s]={c:ctl[s],assess:p.assess,plan:p.plan,items:p.items}}
   for(const s of['B','R'])if(ctl[s]==='human'){
     const real=state,side={c:'human',items:[]};e.sides[s]=side;
-    state=sandbox();state.__ps=s;bump();updateSeen();REC={};
-    await new Promise(res=>{hum={s,e:side,res,sel:null,mode:null};renderAll()});
+    state=sandbox();state.__ps=s;REC={};let go=0;
+    if(pend){if(pend.s===s){const log=state.log;state=pend.st;state.log=log;REC=pend.rec;side.items=pend.items;go=pend.go}pend=null;snap=1}
+    bump();updateSeen();
+    if(!go){await new Promise(res=>{hum={s,e:side,res,sel:null,mode:null};save();renderAll()});if(id!==runId)return;/* 새 판이 이미 시작됐다. REC는 새 판의 것이므로 건드리지 않는다 */save(1)}
     const rec=REC;REC=null;
-    if(id!==runId)return;
     state=real;snap=1;bump();updateSeen();P[s]=rec;
   }
   state.pev=[];skip=false;showing=true;renderAll();
@@ -66,22 +109,24 @@ async function replay(){
   }
 }
 function finish(){
-  if(state.rec)return;state.rec=1;running=false;
+  if(state.rec)return;state.rec=1;running=false;if(mode==='play')dropSave();
   hist.push({b:ctl.B,r:ctl.R,w:state.over.w,how:state.over.how,vp:[state.vp.B,state.vp.R],t:state.turn,seed:state.seed,map:state.map});
   saveHist();renderHist();
 }
-function reset(seed,map=state.map){
-  runId++;running=false;busy=false;skip=showing=false;insp=null;lastRep=null;
+function reset(seed,map=state.map,sv=null){
+  runId++;running=false;busy=false;skip=showing=false;insp=null;lastRep=null;undo=[];turn0='';pend=sv?sv.plan:null;act=0;
   if(hum){const h=hum;hum=null;h.res()}
-  state=newGame(seed,map);updateSeen();initEco();scars=[];VW.k=1;
-  $('lu').innerHTML='';$('lf').innerHTML='';$('toasts').innerHTML='';
+  if(sv){state=sv.st;state.log=sv.log;bump();updateSeen()}else{state=newGame(seed,map);updateSeen();initEco()}
+  scars=[];VW.k=1;
+  for(const k of['lu','ln','lf','toasts'])$(k).innerHTML='';$('news').hidden=true;
   drawTerrain();applyV();renderAll();focusOwn();
   if(hasHuman())loop();
 }
 
 /* ---------- human ---------- */
 async function doAct(r){hum.e.items.push(r);act=1;renderAll();await fx(r);act=0;renderAll()}
-async function onHex(i){
+const onHex=i=>hum&&!act?order(()=>hexAct(i)):hexAct(i);
+async function hexAct(i){
   if(!hum){const us=state.units.filter(x=>x.hp>0&&!x.cr&&x.i===i&&(!viewSide()||x.s===viewSide()||sees(viewSide(),x)&&idd(viewSide(),x)));if(us.length){const ix=us.findIndex(x=>x.id===insp);insp=us[(ix+1)%us.length].id}else insp=null;renderAll();return}
   if(act)return;
   const s=hum.s,su=hum.sel&&byId(hum.sel);
@@ -99,7 +144,7 @@ async function onHex(i){
   if(!su.mv){const R=reach(su);if(R.noOil){toast(`${su.id}: 유류 부족, 이동 불가`);return}if(R.D.has(i)){const m=moveG(su,i,R);await doAct({u:su.id,k:su.k,mv:`${lab(m.from)}→${lab(m.to)}`,note:[m.note,m.cap].filter(Boolean).join(', '),why:''})}}
 }
 function endHuman(){if(!hum||act)return;const h=hum;hum=null;closeProd();h.res()}
-function humBuy(k){if(!hum||act)return;const r=buy(hum.s,k);hum.e.items.push({u:'생산',k:null,act:r.txt,err:r.err,why:''});if(r.err)toast(r.err);renderAll();renderProd()}
+function humBuy(k){if(!hum||act)return;order(()=>{const r=buy(hum.s,k);hum.e.items.push({u:'생산',k:null,act:r.txt,err:r.err,why:''});if(r.err)toast(r.err);renderAll();renderProd()})}
 
 /* ---------- drawing ----------
    화면 좌표는 view3d.js가 만든다. PX·PY는 칸 중심, PS는 원근 배율, hexD·ringD는 지형을 따라가는 윤곽선 */
@@ -161,11 +206,12 @@ const place=(x,y,p,html)=>`<g transform="translate(${f1(x)},${f1(y)}) scale(${p.
 function drawOverlay(){
   const vs=viewSide(),v=vs&&vision(vs);let h='';
   if(lyKz&&mode!=='menu'){const Ls=(vs?[vs]:['B','R']).map(s=>vs?kzSeen(s):kzTrue(s)),G={};for(let i=0;i<N;i++){const l=Math.max(...Ls.map(L=>L[i]));if(l>=.25){const o=Math.min(.7,.15+l*.25).toFixed(1);G[o]=(G[o]||'')+hexD(i,S-1)}}for(const o in G)h+=`<path class="kz" d="${G[o]}" fill-opacity="${o}"/>`}
-  const lbl=(i,r,up,t,s)=>{const q=pin(X(i),Math.max(0,Math.min(MH,Y(i)+(up?-r:r))));return`<text class="rl rg ${s}" x="${f1(q[0])}" y="${f1(q[1]+(up?11:-5))}">${esc(t)}</text>`};
+  const lbl0=(i,r,up,t,s)=>{const q=pin(X(i),Math.max(0,Math.min(MH,Y(i)+(up?-r:r))));return`<text class="rl rg ${s}" x="${f1(q[0])}" y="${f1(q[1]+(up?11:-5))}">${esc(t)}</text>`};
   const ring=(i,r,c,extra)=>`<path class="rg" d="${ringD(i,r)}" ${extra} stroke="${c}"/>`;
   for(const u of state.units){
     if(u.hp<=0||u.ld||u.cr)continue;
     const own=!vs||u.s===vs;if(!own&&!sees(vs,u))continue;
+    const lbl=vs&&own&&u.id!==(hum?hum.sel:insp)?()=>'':lbl0;   // 아군 이름표는 고른 부대만 보인다
     const known=own||idd(vs,u),tag=known?u.id:u.sig,i=u.i,c=colr(u.s),jm=jammed(u);
     if(u.k==='rdr'&&u.em){const r=(jm?3:RDR_RAD)*HD+S*.4;h+=ring(i,r,c,'fill="none" stroke-opacity=".6" stroke-width="1.4" stroke-dasharray="7 6"')+lbl(i,r,1,`${tag} 레이더${jm?'(재밍)':''}`,u.s)}
     if(u.k==='aew'&&u.em){const r=(jm?4:AEW_RAD)*HD+S*.4;h+=ring(i,r,c,'fill="none" stroke-opacity=".5" stroke-width="1.3" stroke-dasharray="2 5"')+lbl(i,r,0,`${tag} 조기경보${jm?'(재밍)':''}`,u.s)}
@@ -178,11 +224,12 @@ function drawOverlay(){
     if(u.k==='jam'&&u.em){const r=JAM_R*HD+S*.4;h+=ring(i,r,c,`fill="url(#h${u.s})" stroke-opacity=".7" stroke-width="1.4" stroke-dasharray="3 3"`)+lbl(i,r,0,`${tag} 재밍`,u.s)}
     if(u.k==='sub'&&own&&(insp===u.id||hum&&hum.sel===u.id)){const r=SUB_R*HD+S*.4;h+=ring(i,r,c,'fill="none" stroke-opacity=".6" stroke-width="1.4" stroke-dasharray="4 4"')+lbl(i,r,0,`${U[u.k].n} 송전 반경`,u.s)}
   }
+  let nm='';
   for(const c of state.cities){
     const x=PX(c.i),y=PY(c.i),p=PS(c.i),col=c.o?colr(c.o):'#c9c9b8',H=c.hq?46:c.kind==='town'?24:34;
     h+=`<path d="${hexD(c.i,S-2.6)}" fill="none" stroke="${col}" stroke-width="${c.hq?4:c.kind==='town'?1.6:2.6}"/>`+
-      place(x,y,p,`<g class="flg" transform="translate(-19,2)"><path class="po" d="M0 0V${-H}"/><path d="M.6 ${-H}q5 -2.4 ${c.hq?10:7} 0t${c.hq?10:7} 0v${c.hq?13:8.4}q-5 2.4 -${c.hq?10:7} 0t-${c.hq?10:7} 0z" fill="${col}"/>${c.hq?`<path d="M10.4 ${-H+2.2}l1.3 3h3.2l-2.6 2 1 3.1-2.9-1.9-2.8 1.9 1-3.1-2.6-2h3.2z" fill="#fff"/>`:''}</g>`)+
-      `<text class="cn" x="${f1(x)}" y="${f1(y+29*p)}">${esc(c.n)}${c.dmg>.05?` ${Math.round((1-c.dmg)*100)}%`:''}</text>`;
+      place(x,y,p,`<g class="flg" transform="translate(-19,2)"><path class="po" d="M0 0V${-H}"/><path d="M.6 ${-H}q5 -2.4 ${c.hq?10:7} 0t${c.hq?10:7} 0v${c.hq?13:8.4}q-5 2.4 -${c.hq?10:7} 0t-${c.hq?10:7} 0z" fill="${col}"/>${c.hq?`<path d="M10.4 ${-H+2.2}l1.3 3h3.2l-2.6 2 1 3.1-2.9-1.9-2.8 1.9 1-3.1-2.6-2h3.2z" fill="#fff"/>`:''}</g>`);
+    nm+=`<text class="cn${c.kind==='town'?'':' ct'}" x="${f1(x)}" y="${f1(y+29*p)}">${esc(c.n)}${c.dmg>.05?` ${Math.round((1-c.dmg)*100)}%`:''}</text>`;
   }
   for(const m of state.mines){
     if(vs&&m.s!==vs&&!m.kn[vs])continue;
@@ -207,7 +254,7 @@ function drawOverlay(){
     }
   }
   const sh=hum?hum.sel:insp;if(sh){const u=byId(sh);if(u&&u.hp>0)h+=`<path class="pl" d="${hexD(u.i,S-1.5)}"/>`}
-  $('lo').innerHTML=h;
+  $('lo').innerHTML=h;$('ln').innerHTML=nm;
 }
 const noFly=u=>u.ld&&(u.mt||abase(u.s)<0||!oilOk(u)||rwShut(u)||wx().gnd&&SMALL.has(u.k));
 const PSLOT=[[-14,-14],[14,-14],[-20,2],[20,2],[-11,17],[11,17],[0,-21]];
@@ -349,12 +396,23 @@ function zoomAt(f,cx,cy){const b=mbox(),X0=cx??b.left+b.width/2,Y0=cy??b.top+b.h
 function sheet(v){document.body.classList.toggle('sheet',!!v)}
 
 /* ---------- toasts & tooltip ---------- */
-function toast(t,s=''){const d=document.createElement('div');d.className='toast '+s;d.textContent=t;$('toasts').prepend(d);while($('toasts').children.length>6)$('toasts').lastChild.remove();setTimeout(()=>{d.classList.add('out');setTimeout(()=>d.remove(),600)},4200)}
+function toast(t,s=''){const d=document.createElement('div');d.className='toast '+s;d.textContent=t;$('toasts').prepend(d);while($('toasts').children.length>(small()?2:4))$('toasts').lastChild.remove();setTimeout(()=>{d.classList.add('out');setTimeout(()=>d.remove(),600)},4200)}
 const TOK=/점령|상실|제재|봉쇄|붕괴|전력 부족|완공|기반시설|사이버|취소|방사능|유류 부족|반전|침투 드론|기뢰/;
+/* 턴 결과를 카드 한 장으로 묶는다. 지도를 누르면 접히고, 카드를 누르면 전체 기록이 열린다 */
+let newsTm=0,newsAt=0;
 function toastTurn(e){
-  const vs=viewSide();let n=0;
-  for(const r of e.res){if(n>=5)break;if(r.pol&&TOK.test(r.pol)&&(!vs||r.s===vs||/점령|기반시설|방사능|붕괴|드론 기습/.test(r.pol))){toast(r.pol,r.s);n++}}
-  for(const r of e.res){if(n>=6)break;if(r.at&&r.at.kill){const e2=state.units.find(x=>x.id===r.at.t);if(e2&&(isFac(e2)||PRIO[e2.k]>=7)&&(!vs||r.s===vs||e2.s===vs)){toast(`${U[e2.k].n} ${e2.id} 격파 (${KIND[r.at.kind]||''})`,r.s);n++}}}
+  const vs=viewSide(),L=[],city={B:[],R:[]},sup={B:0,R:0},kill={B:0,R:0};
+  for(const r of e.res){
+    const m=r.pol&&/^(.+?) 상실 · .+ 지지도 -([\d.]+)$/.exec(r.pol);
+    if(m){city[r.s].push(m[1]);sup[r.s]+=+m[2]}
+    else if(r.pol&&TOK.test(r.pol)&&(!vs||r.s===vs||/점령|기반시설|방사능|붕괴|드론 기습/.test(r.pol)))L.push([r.pol,r.s]);
+    if(r.at&&r.at.kill){const x=state.units.find(x=>x.id===r.at.t||x.sig===r.at.t);if(x){kill[x.s]++;if((isFac(x)||PRIO[x.k]>=7)&&(!vs||r.s===vs||x.s===vs))L.push([`${U[x.k].n} ${x.id} 격파 (${KIND[r.at.kind]||''})`,r.s])}}
+  }
+  for(const s of['B','R']){const n=city[s].length;if(n)L.unshift([`${vs===foe(s)?'점령':vs?'상실':SN[s]+' 상실'}: ${city[s].slice(0,3).join(', ')}${n>3?` 외 ${n-3}곳`:''}${vs===foe(s)?'':` · 지지도 -${+sup[s].toFixed(1)}`}`,vs?vs===s?'bad':'good':s])}
+  const max=small()?3:5,el=$('news'),a=vs||'B',b=foe(a);
+  if(!L.length&&!kill.B&&!kill.R){el.hidden=true;return}
+  el.innerHTML=`<b>${e.t}턴 결과<span>${vs?`적 격파 ${kill[b]} · 아군 손실 ${kill[a]}`:`손실 청 ${kill.B} · 홍 ${kill.R}`}</span></b>${L.slice(0,max).map(([t,s])=>`<i class="${s}">${esc(t)}</i>`).join('')}${L.length>max?`<em>외 ${L.length-max}건 · 눌러서 전체 보기</em>`:''}`;
+  el.hidden=false;newsAt=Date.now();clearTimeout(newsTm);newsTm=setTimeout(()=>{el.hidden=true},9000);
 }
 function hexTip(i,ev){
   const tip=$('tip'),vs=viewSide(),t=state.m[i],c=cityAt(i);
@@ -437,6 +495,7 @@ function renderHud(){
   ph.classList.toggle('live',!!hum);
   $('tbar').style.width=(state.over?100:(state.turn-1)/MAXT*100)+'%';$('res').classList.toggle('two',mode!=='menu'&&!vs);$('res').innerHTML=mode==='menu'?'':vs?chips(vs):chips('B',1)+'<i class="brk"></i>'+chips('R',1);
   $('endt').hidden=!hum;$('prodBtn').hidden=!hum;
+  $('ord').hidden=!hum||replaying;if(hum){const n=idle().length;$('undo').disabled=!undo.length&&!hum.lock;$('undo').classList.toggle('lock',!undo.length&&!!hum.lock);$('undoN').textContent=undo.length||'';$('next').disabled=!n;$('nextN').textContent=n}
   $('spec').hidden=mode!=='watch';$('spd').hidden=mode==='menu'||replaying||mode!=='watch'&&!showing;$('skip').hidden=!showing||mode==='menu'||speed==='max'&&!replaying;
   $('go').textContent=running?'일시정지':'재생';$('go').disabled=!!state.over;
   $('step').disabled=busy||!!state.over;
@@ -502,8 +561,9 @@ function unitLine(u,vs){
 
 function renderRoster(){
   const vs=viewSide();
+  const hid=u=>vs&&u.s!==vs&&u.hp>0&&!(sees(vs,u)&&idd(vs,u))&&!(state.seen[vs][u.id]&&!state.seen[vs][u.id].sig);
   const grp=[['지상',u=>isG(u)],['항공',isA],['해상',isN],['시설',isFac]];
-  $('ros').innerHTML=['B','R'].map(s=>`<div><h4 class="${s}">${SN[s]}</h4>${grp.map(([n,f])=>{const us=state.units.filter(u=>u.s===s&&f(u)&&(u.hp>0||!isFac(u)));return us.length?`<h5>${n} ${us.filter(u=>u.hp>0).length}</h5><ul>${us.map(u=>unitLine(u,vs).replace('<li',`<li data-u="${u.id}"`)).join('')}</ul>`:''}).join('')}</div>`).join('');
+  $('ros').innerHTML=['B','R'].map(s=>`<div><h4 class="${s}">${SN[s]}</h4>${grp.map(([n,f])=>{const us=state.units.filter(u=>u.s===s&&f(u)&&(u.hp>0||!isFac(u)));return us.length?`<h5>${n} ${us.filter(u=>u.hp>0).length}</h5><ul>${us.filter(u=>!hid(u)).map(u=>unitLine(u,vs).replace('<li',`<li data-u="${u.id}"`)).join('')}${us.some(hid)?`<li class="un">미확인 ${us.filter(hid).length}</li>`:''}</ul>`:''}).join('')}</div>`).join('');
 }
 function renderEco(){
   const vs=viewSide(),bar=(v,c)=>`<div class="ebar"><i style="width:${Math.max(0,Math.min(100,v))}%;background:${c}"></i></div>`;
@@ -620,32 +680,62 @@ function renderRules(){
 }
 
 /* ---------- menu ---------- */
-function openMenu(){$('menu').hidden=false;$('mResume').hidden=!state||!!state.over||mode==='menu'}
+/* 난이도는 AI 이름을 몰라도 고를 수 있게 한 묶음이다. 벤치마크 목록에는 넣지 않는다 */
+const LV={lvE:['쉬움','명령 일부를 놓치고 생산도 느리다. 규칙을 익힐 때.'],lvM:['보통','수비 위주로 움직이고 빈틈을 노린다.'],lvH:['어려움','가장 강한 AI. 기반시설과 미사일 포대부터 노린다.']};
+let mLv='lvM',mMe='B',newArm=0;
+/* 난이도용 AI: 이미 있는 AI를 그대로 쓰고, 쉬움만 명령 일부를 흘린다 */
+const easy=(k,p)=>s=>{const r=AGENTS[k].plan(s),h=i=>{let x=Math.imul(state.rs^i*0x9E3779B1,0x85EBCA6B);x^=x>>>13;return((Math.imul(x,0xC2B2AE35)>>>0)/4294967296)};const cut=new Set(Object.keys(r.rec).filter((id,i)=>id!=='$buy'&&h(i+1)<p));for(const id of cut)delete r.rec[id];if(r.rec.$buy)r.rec.$buy=r.rec.$buy.filter((_,i)=>h(i+997)>=p*.6);r.items=(r.items||[]).filter(x=>!cut.has(x.u));return r};
+Object.assign(AGENTS,{lvE:{n:'쉬움',plan:easy('ruleD',.5)},lvM:{n:'보통',plan:s=>AGENTS.ruleD.plan(s)},lvH:{n:'어려움',plan:s=>AGENTS.tP.plan(s)}});
+function openMenu(){
+  $('menu').hidden=false;const live=mode!=='menu'&&state&&!state.over,d=live&&mode==='play'?null:saved();
+  $('mResume').hidden=!(live&&mode==='watch');
+  const c=$('mCont');c.hidden=!(live&&mode==='play')&&!d;
+  if(!c.hidden){const x=d||{map:state.map,seed:state.seed,turn:state.turn,ctl,n:hum?hum.e.items.length:0},ai=x.ctl.B==='human'?x.ctl.R:x.ctl.B;$('mContT').textContent=`${MAPS[x.map].n} ${x.seed}번 · ${x.turn}턴 · 상대 ${AN(ai)}${x.n?` · 명령 ${x.n}건 입력함`:''}`}
+  armNew(0);
+}
+/* 진행 중인 판이 있으면 한 번 더 눌러야 새로 시작한다 */
+function armNew(v){newArm=v;$('mPlay').textContent=v?'진행 중인 판을 지우고 시작':'전투 시작';$('mPlay').classList.toggle('warn',!!v)}
+const playing=()=>{const d=mode==='play'&&!state.over?{turn:state.turn,n:hum?hum.e.items.length:0}:saved();return!!d&&(d.turn>1||d.n>0)};
+function resume(){
+  if(mode==='play'&&!state.over){$('menu').hidden=true;return}
+  const d=saved();if(!d){openMenu();return}
+  startGame('play',d.ctl.B,d.ctl.R,d.seed,d.map,d);
+}
 let mSd=4127,mKd='coast',thT=0;
-function startGame(m,b,r,seed,map='coast'){
+function startGame(m,b,r,seed,map='coast',sv=null){
   $('menu').hidden=true;sheet(0);mode=m;ctl={B:b,R:r};if(m==='watch'&&tutI>=0)tutEnd();
   document.querySelectorAll('.tabs button[data-tab]').forEach(x=>x.classList.toggle('on',x.dataset.tab==='ops'));document.querySelectorAll('.pane').forEach(p=>p.hidden=p.id!=='p-ops');
-  reset(seed,map);if(m==='watch'){running=false;renderAll()}
+  reset(seed,map,sv);if(m==='watch'){running=false;renderAll()}
 }
 function initMenu(){
   const opt=(sel,keys,v)=>{sel.innerHTML=keys.map(k=>`<option value="${k}">${esc(AN(k))}</option>`).join('');sel.value=v};
-  const ks=Object.keys(AGENTS);
-  opt($('mOpp'),ks,'ruleA');opt($('mB'),ks,'ruleD');opt($('mR'),ks,'ruleA');
+  const ks=Object.keys(AGENTS).filter(k=>!LV[k]);
+  try{const p=JSON.parse(localStorage.getItem('wg5-lv')||'{}');if(LV[p.lv])mLv=p.lv;if(p.me==='R')mMe='R'}catch(e){}
+  opt($('mOpp'),ks,'');$('mOpp').insertAdjacentHTML('afterbegin','<option value="">난이도로 정함</option>');$('mOpp').value='';
+  $('mLv').innerHTML=Object.keys(LV).map(k=>`<button data-lv="${k}">${LV[k][0]}</button>`).join('');opt($('mB'),ks,'ruleD');opt($('mR'),ks,'ruleA');
   /* 맵 고르기: 실제로 하게 될 맵을 작은 그림으로 보여준다 */
   $('mMaps').innerHTML=MAPK.map(k=>`<button class="mp" data-m="${k}" title="${esc(MAPS[k].d)}"><canvas width="197" height="151"></canvas><b>${MAPS[k].n}</b><small>${MAPS[k].sea?'바다 있음':'내륙'}</small></button>`).join('');
   /* 고른 맵을 크게 보여준다 */
   let hT=0;const hero=()=>{clearTimeout(hT);hT=setTimeout(()=>paintMap($('mHero'),{seed:mSd,map:mKd,...genMap(mSd,mKd)},innerWidth<700?.7:.9,1),30)};
-  const pick=()=>{document.querySelectorAll('.mp').forEach(b=>b.classList.toggle('on',b.dataset.m===mKd));hero();$('mDesc').textContent=`${MAPS[mKd].n}: ${MAPS[mKd].d}${MAPS[mKd].sea?'':' 해군 대신 지상 부대, 항구 대신 철도 거점이 나온다.'}`};
+  const pick=()=>{setTimeout(()=>setup());document.querySelectorAll('.mp').forEach(b=>b.classList.toggle('on',b.dataset.m===mKd));hero();$('mDesc').textContent=`${MAPS[mKd].n}: ${MAPS[mKd].d}${MAPS[mKd].sea?'':' 해군 대신 지상 부대, 항구 대신 철도 거점이 나온다.'}`};
   const thumbs=()=>{const id=++thT,sd=mSd,ks=[...MAPK];const go=()=>{if(id!==thT||!ks.length)return;const k=ks.shift(),c=document.querySelector(`.mp[data-m="${k}"] canvas`);paintMap(c,{seed:sd,map:k,...genMap(sd,k)},.26,1);setTimeout(go,10)};setTimeout(go,120)};
   const setSd=v=>{mSd=Math.max(1,Math.min(99999,Math.floor(v)||1));$('mSeed').value=mSd;hero();thumbs()};
   $('mMaps').onclick=ev=>{const b=ev.target.closest('.mp');if(b){mKd=b.dataset.m;pick()}};
   $('mSeed').onchange=()=>setSd(+$('mSeed').value);$('mDice').onclick=()=>setSd(1+Math.random()*99999);$('mRnd').onclick=()=>{mKd=MAPK[Math.random()*MAPK.length|0];pick();setSd(1+Math.random()*99999)};
   pick();setSd(mSd);
-  $('mPlay').onclick=()=>{const me=$('mSide').value,o=$('mOpp').value;startGame('play',me==='B'?'human':o,me==='R'?'human':o,mSd,mKd);let seen=1;try{seen=localStorage.getItem('wg5-tut')}catch(e){}if(!seen)setTimeout(tutStart,350)};
+  const setup=()=>{const o=$('mOpp').value;
+    document.querySelectorAll('#mLv button').forEach(b=>b.setAttribute('aria-pressed',!o&&b.dataset.lv===mLv));document.querySelectorAll('#mMe button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.me===mMe));
+    $('mLvD').textContent=o?AGENTS[o].d:LV[mLv][1];$('mSum').textContent=`${MAPS[mKd].n} · ${SN[mMe]} · 상대 ${AN(o||mLv)}`;
+    try{localStorage.setItem('wg5-lv',JSON.stringify({lv:mLv,me:mMe}))}catch(e){}};
+  $('mLv').onclick=ev=>{const b=ev.target.closest('[data-lv]');if(b){mLv=b.dataset.lv;$('mOpp').value='';setup()}};
+  $('mMe').onclick=ev=>{const b=ev.target.closest('[data-me]');if(b){mMe=b.dataset.me;setup()}};
+  $('mOpp').onchange=setup;$('mCont').onclick=resume;
+  $('mPlay').onclick=()=>{if(playing()&&!newArm){armNew(1);return}const me=mMe,o=$('mOpp').value||mLv;startGame('play',me==='B'?'human':o,me==='R'?'human':o,mSd,mKd);let seen=1;try{seen=localStorage.getItem('wg5-tut')}catch(e){}if(!seen)setTimeout(tutStart,350)};
   $('mWatch').onclick=()=>startGame('watch',$('mB').value,$('mR').value,mSd,mKd);
   $('mRules').onclick=()=>{renderRules();$('rules').hidden=false};
-  $('mTut').onclick=()=>{startGame('play','human','ruleD',4127);setTimeout(tutStart,350)};
+  $('mTut').onclick=()=>{if(playing()&&$('mTut').dataset.arm!=='1'){$('mTut').dataset.arm=1;$('mTut').textContent='진행 중인 판을 지우고 튜토리얼 시작';return}$('mTut').dataset.arm='';$('mTut').textContent='튜토리얼 (첫 판 안내)';startGame('play','human','lvE',4127);setTimeout(tutStart,350)};
   $('mResume').onclick=()=>{$('menu').hidden=true};
+  openMenu();
 }
 
 /* ---------- tutorial ---------- */
@@ -692,7 +782,7 @@ addEventListener('resize',()=>{applyV();if(tutI>=0)tutPlace()});
 $('map').addEventListener('click',ev=>{if(moved){moved=0;return}if(replaying)return;const p=ev.target.closest('[data-i]');if(p)onHex(+p.dataset.i)});
 $('map').addEventListener('mousemove',ev=>{const p=ev.target.closest('[data-i]');if(p)hexTip(+p.dataset.i,ev);else $('tip').hidden=true});
 $('map').addEventListener('wheel',ev=>{ev.preventDefault();zoomAt(Math.exp(-ev.deltaY*(ev.ctrlKey?.01:.0016)),ev.clientX,ev.clientY)},{passive:false});
-$('map').addEventListener('pointerdown',ev=>{PT.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});moved=0;drag={x:ev.clientX,y:ev.clientY,vx:VW.x,vy:VW.y}});
+$('map').addEventListener('pointerdown',ev=>{if(Date.now()-newsAt>700)$('news').hidden=true;PT.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});moved=0;drag={x:ev.clientX,y:ev.clientY,vx:VW.x,vy:VW.y}});
 addEventListener('pointermove',ev=>{
   if(!PT.has(ev.pointerId))return;const o=PT.get(ev.pointerId);
   if(PT.size===2){const[a,b]=[...PT.values()],d0=Math.hypot(a.x-b.x,a.y-b.y);o.x=ev.clientX;o.y=ev.clientY;const d1=Math.hypot(a.x-b.x,a.y-b.y);moved=1;if(d0>0)zoomAt(d1/d0,(a.x+b.x)/2,(a.y+b.y)/2);drag=null;return}
@@ -707,6 +797,7 @@ $('skip').onclick=()=>{if(showing)skip=true};
 $('replay').onclick=()=>replay();
 $('spd').onchange=ev=>{speed=ev.target.value;savePref();renderAll()};
 $('vw').onchange=ev=>{view=ev.target.value;savePref();renderAll()};
+$('undo').onclick=()=>undoLast();$('next').onclick=()=>nextUnit();
 $('endt').onclick=()=>{if(!replaying)endHuman()};
 $('prodBtn').onclick=()=>openProd();
 $('prodX').onclick=()=>closeProd();
@@ -714,6 +805,7 @@ $('prodTabs').addEventListener('click',ev=>{const b=ev.target.closest('[data-pt]
 $('prodList').addEventListener('click',ev=>{const b=ev.target.closest('[data-b]');if(b&&!b.disabled)humBuy(b.dataset.b)});
 $('menuBtn').onclick=()=>openMenu();
 $('sheetX').onclick=()=>sheet(0);
+$('news').onclick=()=>{$('news').hidden=true;const b=document.querySelector('aside .tabs [data-tab=ops]');if(small()?!document.body.classList.contains('sheet')||!b.classList.contains('on'):1)b.click()};
 document.addEventListener('pointerdown',ev=>{const l=$('layers');if(l.open&&!l.contains(ev.target))l.open=false});
 $('rulesX').onclick=()=>{$('rules').hidden=true};
 $('b1').onclick=()=>reset(state.seed);
@@ -722,7 +814,8 @@ $('b3').onclick=()=>openMenu();
 $('clr').onclick=()=>{if(!clrArm){clrArm=1;$('clr').textContent='한 번 더 누르면 삭제';setTimeout(()=>{clrArm=0;$('clr').textContent='전적 지우기'},3000);return}clrArm=0;hist=[];saveHist();renderHist();$('clr').textContent='전적 지우기'};
 document.querySelector('aside .tabs').addEventListener('click',ev=>{const b=ev.target.closest('[data-tab]');if(!b)return;if(small()){const open=document.body.classList.contains('sheet');sheet(!(open&&b.classList.contains('on')))}document.querySelectorAll('aside .tabs button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.pane').forEach(p=>p.hidden=p.id!=='p-'+b.dataset.tab);if(b.dataset.tab==='hist')renderHist();renderAll()});
 $('ros').addEventListener('click',ev=>{const li=ev.target.closest('[data-u]');if(!li)return;const u=byId(li.dataset.u);if(!u||u.hp<=0)return;if(hum&&u.s===hum.s){hum.sel=u.id;hum.mode=null}else insp=u.id;renderAll();showUnit(u)});
-$('ucard').addEventListener('click',async ev=>{
+$('ucard').addEventListener('click',ev=>hum&&!act?order(()=>cardAct(ev)):cardAct(ev));
+async function cardAct(ev){
   if(ev.target.closest('[data-x]')){if(act)return;if(hum){hum.sel=null;hum.mode=null}insp=null;renderAll();return}
   {const q=ev.target.closest('[data-s]');if(q){if(act)return;if(hum){hum.sel=q.dataset.s;hum.mode=null}else insp=q.dataset.s;renderAll();return}}
   if(!hum||act||replaying)return;const u=byId(hum.sel);if(!u)return;
@@ -734,7 +827,7 @@ $('ucard').addEventListener('click',async ev=>{
   else if(c&&c.dataset.c==='port'){const h=homePort(u);if(h<0||u.mv)return;const m=moveG(u,h,reach(u));await doAct({u:u.id,k:u.k,mv:`${lab(m.from)}→${lab(m.to)}`,note:m.note,why:'입항'})}
   else if(l){const r=setLoadout(u,loOf(u)[l.dataset.l]);hum.e.items.push({u:u.id,k:u.k,act:r.txt,err:r.err,why:''});renderAll()}
   else if(a){hum.mode=hum.mode===a.dataset.a?null:a.dataset.a;renderAll()}
-});
+}
 for(const[id,f]of[['lyTerr',v=>lyTerr=v],['lyRng',v=>lyRng=v],['lyLbl',v=>lyLbl=v],['lySnd',v=>sndOn=v],['lyKz',v=>lyKz=v],['lyMdl',v=>lyMdl=v]]){$(id).onchange=ev=>{f(ev.target.checked);savePref();renderAll()}}
 $('lyTerr').checked=lyTerr;$('lyRng').checked=lyRng;$('lyLbl').checked=lyLbl;$('lySnd').checked=sndOn;$('lyKz').checked=lyKz;$('lyMdl').checked=lyMdl;
 document.addEventListener('keydown',ev=>{
@@ -743,6 +836,8 @@ document.addEventListener('keydown',ev=>{
   if(replaying)return;
   if(ev.key==='r'||ev.key==='R'||ev.key==='ㄱ'){$('replay').click();return}
   if(ev.key==='Escape'){if(!$('prod').hidden)closeProd();else if(!$('rules').hidden)$('rules').hidden=true;else if(hum){hum.sel=null;hum.mode=null;renderAll()}else{insp=null;renderAll()}}
+  else if((ev.key==='z'||ev.key==='Z'||ev.key==='ㅋ')&&hum){ev.preventDefault();undoLast()}
+  else if((ev.key==='n'||ev.key==='N'||ev.key==='ㅜ')&&hum&&!ev.ctrlKey&&!ev.metaKey&&$('prod').hidden)nextUnit();
   else if(ev.key==='Enter'&&hum&&$('prod').hidden){ev.preventDefault();endHuman()}
   else if((ev.key==='p'||ev.key==='P'||ev.key==='ㅔ')&&hum){$('prod').hidden?openProd():closeProd()}
   else if(ev.key==='+'||ev.key==='=')zoomAt(1.3);else if(ev.key==='-')zoomAt(1/1.3);else if(ev.key==='0'){VW.k=1;applyV()}

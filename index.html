@@ -38,7 +38,7 @@
         <pattern id="hR" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><rect width="2.2" height="7" fill="#e5493c" fill-opacity=".38"/></pattern>
         <pattern id="kzP" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="9" height="9" fill="#ff8a1f" fill-opacity=".28"/><rect width="1.8" height="9" fill="#ff7a00" fill-opacity=".95"/></pattern>
       </defs>
-      <image id="gnd" preserveAspectRatio="none"/><g id="ltr"></g><g id="ls"></g><g id="lt"></g><g id="lo"></g><g id="lu"></g><g id="lf"></g>
+      <image id="gnd" preserveAspectRatio="none"/><g id="ltr"></g><g id="ls"></g><g id="lt"></g><g id="lo"></g><g id="lu"></g><g id="ln"></g><g id="lf"></g>
     </svg>
     <div id="wx" aria-hidden="true"></div>
     <details class="layers" id="layers"><summary>표시</summary><div>
@@ -50,7 +50,8 @@
       <label><input type="checkbox" id="lySnd" checked> 소리</label>
     </div></details>
     <div class="zoom"><button id="zIn" aria-label="확대">+</button><button id="zOut" aria-label="축소">−</button><button id="zFit" aria-label="전체 보기">⤢</button></div>
-    <div id="toasts" aria-live="polite"></div>
+    <div id="ord" hidden><button id="undo" title="마지막 명령을 되돌린다 (Z)"><i aria-hidden="true">↶</i>되돌리기<b id="undoN"></b></button><button id="next" title="아직 명령을 안 내린 부대로 간다 (N)"><i aria-hidden="true">➜</i>다음 부대<b id="nextN"></b></button></div>
+    <div id="msgs"><div id="toasts" aria-live="polite"></div><button id="news" hidden aria-label="턴 결과 전체 보기"></button></div>
     <div id="ucard" hidden></div>
     <div id="tip" hidden></div>
     <div id="banner" hidden><div><h2 id="bw"></h2><p id="bh"></p><div class="row"><button id="b1" class="pri">같은 맵 다시</button><button id="b2">새 맵</button><button id="b3">메뉴</button></div></div></div>
@@ -85,13 +86,14 @@
 <div class="modal" id="menu">
   <div class="mbox wide">
     <div class="mhero"><canvas id="mHero" width="1109" height="848" role="img" aria-label="고른 맵 미리보기"></canvas><div class="mttl"><h1>AI 합동전 워게임</h1><p class="lede">양 진영이 같은 턴에 동시에 명령하고 결과를 함께 본다. 육·해·공 작전에 생산·전력·탄약과 지지도·국제 여론이 얽힌다.</p></div><p id="mDesc"></p></div>
+    <button id="mCont" class="mcont" hidden><b>이어 하기</b><span id="mContT"></span></button>
     <div class="mapsel"><div class="mhd"><h3>맵</h3><label>번호<input id="mSeed" type="number" min="1" max="99999" value="4127"></label><button id="mDice">다른 번호</button><button id="mRnd">무작위</button></div><div id="mMaps"></div></div>
     <div class="mgrid">
       <div class="mcard">
         <h3>AI와 대전</h3>
-        <label>내 진영<select id="mSide"><option value="B">청군 (서쪽)</option><option value="R">홍군 (동쪽)</option></select></label>
-        <label>상대<select id="mOpp"></select></label>
-        <button id="mPlay" class="pri big">전투 시작</button>
+        <div class="fld"><span>난이도</span><div class="seg" id="mLv"></div><p id="mLvD"></p></div>
+        <div class="fld"><span>내 진영</span><div class="seg" id="mMe"><button data-me="B">청군 (서쪽)</button><button data-me="R">홍군 (동쪽)</button></div></div>
+        <label>상대 AI 직접 고르기<select id="mOpp"></select></label>
       </div>
       <div class="mcard">
         <h3>AI 관전</h3>
@@ -101,7 +103,8 @@
         <a class="lnk" href="bench.html">RL 벤치마크 페이지 →</a>
       </div>
     </div>
-    <div class="mfoot"><button id="mTut">튜토리얼 (첫 판 안내)</button><button id="mRules">규칙·부대표</button><button id="mResume" hidden>이어 하기</button></div>
+    <div class="mfoot"><button id="mTut">튜토리얼 (첫 판 안내)</button><button id="mRules">규칙·부대표</button><button id="mResume" hidden>관전으로 돌아가기</button></div>
+    <div class="mgo"><span id="mSum"></span><button id="mPlay" class="pri big">전투 시작</button></div>
   </div>
 </div>
 
