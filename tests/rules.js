@@ -24,7 +24,9 @@ for(const[map,sd]of[['coast',1],['delta',5],['mount',3]]){WG.reset(sd,map);for(l
     else{if(U[u.k].mv&&cost(u.k,state.m[u.i])>=99)B('못 가는 지형',at+u.id+u.k);if(!isFac(u)){if(g[u.i])B('한 칸에 지상 부대 둘',at+g[u.i]+','+u.id);g[u.i]=u.id}if(isFac(u)||SLB.has(u.k)){if(f[u.i])B('한 칸에 건물 둘',at+f[u.i]+','+u.id+u.k);f[u.i]=u.id+u.k}}}
   for(const s of['B','R']){const e=state.eco[s];for(const k of['m','oil','mp','sup','intl','pr'])if(!isFinite(e[k])||k!=='m'&&e[k]<0)B('경제 값 이상',at+s+k+e[k])}
 }}
-return{turns,acts,fixed,bad}})()`);
+/* 3. 마을 이름: 한 맵에서 겹치지 않고, 같은 번호면 늘 같다 */
+let maps=0;for(const m of MAPK)for(let s=1;s<=40;s++){maps++;const n=genMap(s,m).cities.map(c=>c.n);if(new Set(n).size!==n.length||n.some(x=>!x))B('지명이 겹치거나 비어 있음',m+s+' '+n.join(','));if(n.join()!==genMap(s,m).cities.map(c=>c.n).join())B('같은 번호인데 지명이 다름',m+s)}
+return{turns,acts,fixed,maps,bad}})()`);
 const ks=Object.keys(r.bad);
 if(ks.length){console.error('FAIL',ks.map(k=>`${k} ${r.bad[k].length}건: ${r.bad[k].slice(0,3).join(' / ')}`).join('\n     '));process.exit(1)}
-console.log(`ok  고정 유닛 ${r.fixed}종 이동 불가, 무작위 명령 ${r.acts}회·${r.turns}턴 규칙 위반 없음`);
+console.log(`ok  고정 유닛 ${r.fixed}종 이동 불가, 무작위 명령 ${r.acts}회·${r.turns}턴 규칙 위반 없음, 맵 ${r.maps}개 지명 겹침 없음`);

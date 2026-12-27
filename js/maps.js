@@ -82,9 +82,9 @@ function genBiome(seed,mt){
   }
   for(let y=0;y<H;y++)for(let c=0;c<MID;c++)m[id(M-c,y)]=m[id(c,y)];
   /* 6. 도시 목록 */
-  const cities=[],TN=['가','나','다','라','마'],add=(i,o,hq,n,kind,pop,ind,home)=>cities.push({i,o,hq,n,kind,pop,ind,dmg:0,port:kind==='port'?1:0,rail:kind==='rail'?1:0,home});
+  const cities=[],TN=townNames(seed,m,tw.flatMap(i=>[i,mir(i)])),add=(i,o,hq,n,kind,pop,ind,home)=>cities.push({i,o,hq,n,kind,pop,ind,dmg:0,port:kind==='port'?1:0,rail:kind==='rail'?1:0,home});
   for(const[c,y,kind,nb,nr,pop,ind]of defs){const hq=kind==='hq',own=kind!=='city';add(id(c,y),own?'B':null,hq?'B':null,nb,kind,pop+ncity,ind,'B');add(id(M-c,y),own?'R':null,hq?'R':null,nr,kind,pop+ncity,ind,'R')}
-  tw.forEach((i,k)=>{add(i,'B',null,`청군 ${TN[k]}마을`,'town',2,1,'B');add(mir(i),'R',null,`홍군 ${TN[k]}마을`,'town',2,1,'R')});
+  tw.forEach((i,k)=>{add(i,'B',null,TN[2*k],'town',2,1,'B');add(mir(i),'R',null,TN[2*k+1],'town',2,1,'R')});
   add(ctr,null,null,'중앙','city',3+ncity,1,null);
   return{m,cities,ros,fac};
 }

@@ -147,6 +147,25 @@ let REC=null;const ord=id=>REC[id]??={};
 const memo=f=>{let v=-1,c={};return s=>{if(v!==ver){v=ver;c={}}return s in c?c[s]:(c[s]=f(s))}};
 
 /* ---------- map & state ---------- */
+/* 마을 이름: 옆 칸 지형에서 딴다. 물가·산처럼 눈에 띄는 지형이 먼저다. 한 맵에서 겹치지 않는다 */
+const TOWNN={
+  s:'갯마을 소금골 조개골 등대마을 모래톱 굴밭골 미역골 돛대마을 물목 어살골',
+  w:'나루마을 여울목 버들골 물레골 은어골 두물마을 징검골 가람골 배다리 물안골',
+  k:'갈대마을 늪골 부들골 연꽃마을 오리골 왜가리골 물풀골 미나리골 개구리골 창포골',
+  m:'고개마을 바위골 산마루 재너머 벼랑골 너덜골 매봉골 곰골 범바위 돌문골',
+  e:'얼음골 서리골 눈꽃마을 고드름골 썰매골 겨울골 눈재 화롯골 설피골 흰여울',
+  d:'모래골 샘터 우물골 낙타마을 흙벽골 대추골 가시골 바람골 별밭골 마른내',
+  f:'솔골 잣골 참나무골 숯골 버섯골 사슴골 부엉골 다래골 머루골 옻골',
+  h:'언덕마을 밤골 비탈골 양지마을 볕고개 둔덕골 솔고개 돌담골 염소골 감골',
+  u:'장터 새터 방앗골 대장골 옹기골 솜틀골 역마을 담모퉁이 빨래터 책골',
+  p:'들마을 보리골 콩밭골 목화골 너른골 원두막 참외골 수수골 메밀골 벼골'
+};
+function townNames(seed,m,at){
+  let h=seed|0;for(const t of m)h=Math.imul(h,31)+t.charCodeAt(0)|0;
+  const r=mkRng(h),left={}; // 지형을 만드는 난수와 따로 쓴다
+  for(const t in TOWNN){const a=left[t]=TOWNN[t].split(' ');for(let k=a.length-1;k>0;k--){const j=Math.floor(r()*(k+1));[a[k],a[j]]=[a[j],a[k]]}}
+  return at.map(i=>{const near=new Set(NB0[i].map(j=>m[j]==='b'?'w':m[j]));const t=Object.keys(TOWNN).find(t=>near.has(t)&&left[t].length)||Object.keys(TOWNN).findLast(t=>left[t].length);return left[t].pop()});
+}
 function genMap(seed,mt){
   if(mt&&mt!=='coast')return genBiome(seed,mt);
   const r=mkRng(seed),m=Array(N).fill('p'),id=(c,y)=>y*W+c,M=W-1,HQ=(LH-1)/2;
@@ -169,12 +188,12 @@ function genMap(seed,mt){
   for(let y=0;y<H;y++)m[id(MID,y)]=y<LH?'w':'s';
   m[id(MID,b1)]='b';m[id(MID,b2)]='b';
   const cities=[];
-  const TN=['가','나','다','라'];
+  const TN=townNames(seed,m,tw.flatMap(i=>[i,mir(i)]));
   for(const[c,y,kind,nb,nr,pop,ind]of defs){
     const hq=kind==='hq',own=kind==='city'?null:1;
     cities.push({i:id(c,y),o:own&&'B',hq:hq?'B':null,n:nb,kind,pop,ind,dmg:0,port:kind==='port'?1:0,home:'B'},{i:id(M-c,y),o:own&&'R',hq:hq?'R':null,n:nr,kind,pop,ind,dmg:0,port:kind==='port'?1:0,home:'R'});
   }
-  tw.forEach((i,k)=>{const c=i%W,y=i/W|0;cities.push({i,o:'B',hq:null,n:`청군 ${TN[k]}마을`,kind:'town',pop:2,ind:1,dmg:0,port:0,home:'B'},{i:id(M-c,y),o:'R',hq:null,n:`홍군 ${TN[k]}마을`,kind:'town',pop:2,ind:1,dmg:0,port:0,home:'R'})});
+  tw.forEach((i,k)=>{const c=i%W,y=i/W|0;cities.push({i,o:'B',hq:null,n:TN[2*k],kind:'town',pop:2,ind:1,dmg:0,port:0,home:'B'},{i:id(M-c,y),o:'R',hq:null,n:TN[2*k+1],kind:'town',pop:2,ind:1,dmg:0,port:0,home:'R'})});
   m[id(MID,HQ)]='c';cities.push({i:id(MID,HQ),o:null,hq:null,n:'중앙',kind:'city',pop:3,ind:1,dmg:0,port:0,home:null});
   return{m,cities,ros:ROSTER,fac:FACR};
 }
