@@ -4,7 +4,7 @@ const ROLE={M:{n:'기동',c:'#ffffff'},F:{n:'화력',c:'#ffe27a'},D:{n:'방공',
 const ROLEK={};
 for(const[r,ks]of Object.entries({M:'inf arm ifv eng mar abn sof',F:'spg mlrs msl cdm atg fpv',D:'sam shd abm itc',E:'rdr jam dcy',S:'cp sup mnt wing dep site',N:'ddg ffg ssk usv lst',A:'ftr ftrH ftrS eww hel lm uav aew trn tnk bmb',I:'fG fA fS fM ref pwr npp sub'}))for(const k of ks.split(' '))ROLEK[k]=r;
 /* 확대했을 때 붙는 짧은 이름 */
-const SHORT={inf:'보병',arm:'전차',eng:'공병',spg:'자주포',msl:'미사일',sam:'지대공',shd:'대공포',rdr:'레이더',jam:'재머',dcy:'기만체',cp:'지휘소',sup:'보급',wing:'비행단',mnt:'정비',sof:'특수',abn:'공수',site:'건설',dep:'보급기지',abm:'요격',mar:'해병',ftrH:'제공기',ftrS:'스텔스',eww:'전자전기',ftr:'경전투기',hel:'헬기',lm:'자폭드론',uav:'정찰기',aew:'조기경보',trn:'수송기',tnk:'급유기',ddg:'구축함',ffg:'호위함',ssk:'잠수함',usv:'무인정',lst:'상륙함',ifv:'장갑차',mlrs:'로켓',atg:'대전차',fpv:'FPV',itc:'요격드론',cdm:'대함',bmb:'폭격기'};
+const SHORT={inf:'보병',arm:'전차',eng:'공병',spg:'자주포',msl:'미사일',sam:'지대공',shd:'대공포',rdr:'레이더',jam:'재머',dcy:'기만체',cp:'지휘소',sup:'보급',wing:'비행단',mnt:'정비',sof:'특수부대',abn:'공수부대',site:'건설 중',dep:'보급기지',abm:'요격포대',mar:'해병',ftrH:'제공기',ftrS:'스텔스',eww:'전자전기',ftr:'경전투기',hel:'헬기',lm:'자폭드론',uav:'정찰기',aew:'조기경보',trn:'수송기',tnk:'급유기',ddg:'구축함',ffg:'호위함',ssk:'잠수함',usv:'무인정',lst:'상륙함',ifv:'장갑차',mlrs:'다연장',atg:'대전차',fpv:'FPV드론',itc:'요격드론',cdm:'대함',bmb:'폭격기',fG:'지상공장',fA:'항공공장',fS:'조선소',fM:'탄약공장',ref:'정유소',pwr:'화력발전',npp:'원전',sub:'변전소'};
 const{ICON,AIRS,FRAME}=(()=>{
 const FRAME={
   M:'<rect class="bd" x="-20" y="-14" width="40" height="28" rx="4"/>',
@@ -102,7 +102,14 @@ function marker(u){
   const alt=m.air?`<g class="alt"><path d="M0 6V${ALT-3}"/><ellipse cx="3" cy="${ALT}" rx="17" ry="7"/></g>`:'';
   return`<g class="sz">${alt}<ellipse class="mring" cy="1" rx="${m.slab?29:22}" ry="${m.slab?19:14.6}"/>${m.air||m.sea?'':`<ellipse class="msh" cx="${m.slab?7:6}" cy="-2" rx="${m.slab?26:20}" ry="${m.slab?15:12}"/>`}
 <image class="mdl" href="${m.u}" x="${-m.ox*z}" y="${-m.oy*z}" width="${m.w*z}" height="${m.h*z}"/><g class="sym">${symbol(u)}</g>
-<ellipse class="rvb" rx="24" ry="16.4" cy="1"/><g class="bar"><rect x="${-bw/2-1}" y="${by-1}" width="${bw+2}" height="5" rx="2.5" fill="#0a0d08d0"/><rect class="hp" x="${-bw/2}" y="${by}" width="${bw}" height="3" rx="1.5"/></g>${EMIT.has(k)?'<g class="emi"><path d="M21 -17a6 6 0 0 1 0 9M25 -21a12 12 0 0 1 0 17"/></g>':''}<text class="uid" y="${by+15}">${SHORT[k]||U[k].n} ${u.id.slice(1)}</text></g>`;
+<ellipse class="rvb" rx="24" ry="16.4" cy="1"/><g class="bar"><rect x="${-bw/2-1}" y="${by-1}" width="${bw+2}" height="5" rx="2.5" fill="#0a0d08d0"/><rect class="hp" x="${-bw/2}" y="${by}" width="${bw}" height="3" rx="1.5"/></g>${EMIT.has(k)?'<g class="emi"><path d="M21 -17a6 6 0 0 1 0 9M25 -21a12 12 0 0 1 0 17"/></g>':''}</g>`;
+}
+/* 이름표: 부대 이름과 체력 막대를 한 판에 담는다. 크기는 화면 픽셀 기준이라 확대해도 비슷하게 보인다(--tk).
+   t 글자, q 체력 비율(없으면 막대 없음), sub 둘째 줄(예상 피해·공격 가능) */
+const tagW=t=>[...t].reduce((a,c)=>a+(c===' '?3:c.charCodeAt(0)>255?9.6:6.4),8);
+function tagSvg(t,q,sub){
+  const w=Math.max(tagW(t),sub?tagW(sub):0),x=-w/2,hp=q!=null,y=sub?10.4:0;
+  return`<rect class="tp" x="${x.toFixed(1)}" y="0" width="${w.toFixed(1)}" height="${(hp?15.4:12.6)+y}" rx="2.8"/><text y="9.9">${t}</text>${sub?`<text class="sb" y="20.2">${sub}</text>`:''}${hp?`<rect class="tb" x="${(x+2).toFixed(1)}" y="${11.8+y}" width="${(w-4).toFixed(1)}" height="2.3" rx="1.1"/><rect class="hp${q<.35?' lo':q<.7?' md':''}" x="${(x+2).toFixed(1)}" y="${11.8+y}" width="${((w-4)*Math.max(0,q)).toFixed(1)}" height="2.3" rx="1.1"/>`:''}`;
 }
 /* 목록·생산·규칙표에 쓰는 작은 그림 */
 function iconSvg(k,s='B',z=30){

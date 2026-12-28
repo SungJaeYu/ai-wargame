@@ -60,7 +60,7 @@ main{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(32
 .nolbl .hl{display:none}
 #ln{pointer-events:none}.cn.ct{fill:#fff3cf}
 .cn{font:700 var(--ts,8.5px) 'IBM Plex Sans KR',sans-serif;fill:#fff;text-anchor:middle;paint-order:stroke;stroke:#10140cd8;stroke-width:.3em;stroke-linejoin:round}
-.tiny .cn{display:none}
+.tiny .cn{display:none}.tag .cn.occ{font-size:calc(var(--ts,8.5px)*.82);transform:translateY(calc(var(--tk,1)*11px + 10px))}.tag .cn.up{transform:translateY(-62px)}.tag .cn.no{display:none}.tag.znm .cn.no{display:inline}
 .flg .po{stroke:#f3f1e4;stroke-width:1.5;stroke-linecap:round}.flg path{stroke:#10140c;stroke-width:.8;stroke-linejoin:round}
 .tiny .rl{display:none}
 .rl{font:700 var(--ts,8.5px) 'IBM Plex Sans KR',sans-serif;text-anchor:middle;paint-order:stroke;stroke:#000000b0;stroke-width:.27em}
@@ -85,9 +85,14 @@ main{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(32
 #lo,#lu,#lf{pointer-events:none}
 #lu>g{transition:transform .4s ease-in-out,opacity .35s}
 .instant #lu>g{transition:none}
-.uid.uid{font-size:var(--ts,10.5px);stroke-width:.28em}
-.uid{font:700 11px 'IBM Plex Sans KR',sans-serif;fill:#fff;text-anchor:middle;stroke:#0b0e08;stroke-width:3px;paint-order:stroke;stroke-linejoin:round;display:none}
-.znm .uid,.sel .uid{display:block}
+/* 부대 이름표(#lg): 부대 위에 따로 그려서 앞줄 부대에 가리지 않는다 */
+#lg,#lg>g{pointer-events:none}#lg{display:none}.tag #lg{display:inline}#lg>g{transition:transform .4s ease-in-out,opacity .35s}.instant #lg>g{transition:none}
+.tn{transform:translateY(calc(var(--ms,1)*var(--ty)))}.tn>g{transform:scale(var(--tk,1))}.fc .tn{transform:translateY(var(--ty))}
+.tn text{font:700 10px 'IBM Plex Sans KR',sans-serif;fill:#fff;text-anchor:middle}.tp{fill:#1c4fb0;stroke:#0a0d08;stroke-width:.9}.R .tp{fill:#ad261c}.tn .sb{fill:#ffe27a;font-size:9.4px}#lg .dn .sb{fill:#a3150a}.tb{fill:#0a0d08b0}
+#lg .fc .tp{fill:#1b2740e0}#lg .R.fc .tp{fill:#40201ee0}.fc text{font-weight:600;font-size:9.4px;fill:#e8ecdf}
+#lg .dn .tp{fill:#ffc94a}#lg .dn text{fill:#1a1405}#lg .hd .tp{fill:#e9ebe2}#lg .hd text{fill:#1a1405}#lg .sel .tp{stroke:#fff;stroke-width:1.6}
+.tgk .tp{fill:#14180fd9;stroke:#fff;stroke-opacity:.6;stroke-dasharray:2.4 1.8}.old .tn{opacity:.8}.gho .tn{display:none}.tag .gho .tn{display:inline}
+.tag #lu .bar,.tag #lu .st,.tag #lq .st{display:none}
 .gho .bd{stroke-width:1.6}
 /* 부대: 모형과 기호 중 하나만. 멀리 보면(.tiny) 기호 */
 .sz{transform:scale(var(--ms,1))}.fix .sz{transform:none}   /* 건물은 확대해도 땅에 붙어 있다 */
@@ -129,7 +134,7 @@ main{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(32
 @keyframes trl{0%{stroke-dashoffset:1;opacity:1}38%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:0;opacity:0}}
 @keyframes hd{from{offset-distance:0%;opacity:1}92%{opacity:1}to{offset-distance:100%;opacity:0}}
 @keyframes mz{from{opacity:1;transform-box:fill-box}to{opacity:0}}
-@media(prefers-reduced-motion:reduce){#lu>g{transition:none}.pop,.shot,.boom,.trl,.gsh,.hd,.muz,.emi,.smk circle{animation:none}.boom,.muz,.hd,.trl,.gsh{opacity:0}}
+@media(prefers-reduced-motion:reduce){#lu>g,#lg>g{transition:none}.pop,.shot,.boom,.trl,.gsh,.hd,.muz,.emi,.smk circle{animation:none}.boom,.muz,.hd,.trl,.gsh{opacity:0}}
 
 .layers{position:absolute;left:12px;top:12px;font-size:14px;z-index:4}
 .layers summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:9px;background:#262c1fe8;border:1px solid #ffffff22;box-shadow:inset 0 1px #ffffff1c,0 3px 0 var(--edge)}

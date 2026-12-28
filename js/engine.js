@@ -10,11 +10,11 @@ const T={p:{n:'평지',c:1,d:1},f:{n:'숲',c:2,d:1.35},h:{n:'언덕',c:2,d:1.5},
 const FILL={p:'#c3c08f',f:'#6b8851',h:'#b09767',c:'#d8d2bf',w:'#4f88aa',b:'#4f88aa',a:'#a9a797',v:'#cfc6a8',i:'#b7b2a2',s:'#2f6688',m:'#8d8478',d:'#dcc08a',u:'#b5ada0',k:'#8f9a6a',e:'#c9dde6'};
 const U={
   inf:{n:'보병',d:'g',atk:4,def:5,mv:3,vis:2,hp:10},
-  arm:{n:'기갑',d:'g',atk:7,def:4,mv:5,vis:2,hp:10},
+  arm:{n:'전차',d:'g',atk:7,def:4,mv:5,vis:2,hp:10},
   eng:{n:'공병',d:'g',atk:3,def:4,mv:3,vis:2,hp:8},
   spg:{n:'자주포',d:'g',atk:7,def:2,mv:4,vis:1,hp:8,ret:1},
   msl:{n:'미사일',d:'g',atk:9,def:2,mv:4,vis:1,hp:6,ret:0},
-  sam:{n:'방공포',d:'g',atk:0,def:3,mv:2,vis:1,hp:8,ret:1},
+  sam:{n:'지대공',d:'g',atk:0,def:3,mv:2,vis:1,hp:8,ret:1},
   shd:{n:'대공포',d:'g',atk:0,def:4,mv:4,vis:2,hp:8,ret:2},
   rdr:{n:'레이더',d:'g',atk:0,def:2,mv:2,vis:1,hp:6,ret:0},
   jam:{n:'재머',d:'g',atk:0,def:2,mv:3,vis:1,hp:6,ret:0},
@@ -44,7 +44,7 @@ const U={
   ssk:{n:'잠수함',d:'n',atk:10,def:3,mv:5,vis:1,hp:6,ret:0,am:4,tp:0},
   usv:{n:'무인수상정',d:'n',atk:9,def:1,mv:8,vis:1,hp:2,ret:0,am:1,tp:0},
   lst:{n:'상륙함',d:'n',atk:0,def:3,mv:6,vis:2,hp:8,ret:0,am:0,tp:0},
-  ifv:{n:'보병전투차',d:'g',atk:5,def:5,mv:5,vis:2,hp:10},
+  ifv:{n:'장갑차',d:'g',atk:5,def:5,mv:5,vis:2,hp:10},
   mlrs:{n:'다연장로켓',d:'g',atk:9,def:2,mv:4,vis:1,hp:6,ret:0},
   atg:{n:'대전차팀',d:'g',atk:5,def:4,mv:3,vis:2,hp:6,ret:2},
   fpv:{n:'FPV 드론팀',d:'g',atk:5,def:2,mv:3,vis:3,hp:4,ret:1},
@@ -1357,7 +1357,7 @@ function actJam(u,sty,out,notes){
   setEm(u,es.some(e=>e.em||e.k==='sam')||es.length>=(sty==='A'?1:2)||!!(AP&&AP.gps&&alive(s).filter(x=>x!==u&&!air(x)&&PRIO[x.k]>=6&&dist(x.i,u.i)<=JAM_R).length>=2),out);
   out.why=u.em?es.length?`재밍: 반경 3 안 적 ${es.length}개 영향`:'GPS 교란으로 아군 보호':'주변 적 없음, 은폐';
 }
-function actDcy(u,sty,out,notes){setEm(u,1,out);supMove(u,out,notes);out.why='방공포 신호 위장'+(out.mv?', 그럴듯한 위치로 이동':'')}
+function actDcy(u,sty,out,notes){setEm(u,1,out);supMove(u,out,notes);out.why='지대공 신호 위장'+(out.mv?', 그럴듯한 위치로 이동':'')}
 function actAbm(u,sty,out,notes){const s=u.s,rOn=alive(s).some(r=>(r.k==='rdr'||r.k==='aew')&&r.em&&!r.ld&&!jammed(r));setEm(u,sty==='A'||!rOn||jammed(u),out);supMove(u,out,notes);const n=alive(s).filter(x=>!isA(x)&&x!==u&&dist(x.i,u.i)<=ICP.ABR).length;out.why=`${u.em?'요격 레이더 방사':'무방사(데이터링크)'} · 반경 ${ICP.ABR} 아군 ${n}개 미사일 방어 · 요격탄 ${u.sh}/3`}
 function actCp(u,sty,out,notes){supMove(u,out,notes);out.why=c2Down(u.s)?`지휘 체계 복구 중 (${state.c2[u.s]}턴)`:'후방 은폐, 네트워크 지휘 유지'}
 function actSup(u,sty,out,notes){supMove(u,out,notes);const n=alive(u.s).filter(x=>!isA(x)&&x!==u&&dist(x.i,u.i)<=SUP_R).length;out.why=`보급 반경 안 아군 ${n}개`}
