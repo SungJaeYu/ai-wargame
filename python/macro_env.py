@@ -68,7 +68,7 @@ def features(obs, foe_obs_vp=None):
         e["priceMult"] - 1,
         e["manpower"] / 50,
         e["mobilization"] / 2,
-        (vp[s] - vp[foe]) / 50,
+        (vp[s] - vp[foe]) / 100,
         g / 30, a / 15, n / 8, hp,
         eg / 30, ea / 15,
         co / 10, cf / 10,

@@ -134,3 +134,5 @@ const WG={
     return this.summary();
   }
 };
+/* 쉬운 상대: 다른 AI의 명령 가운데 p만큼, 생산 주문은 그 60%만큼 흘린다. 같은 상황이면 늘 같은 명령을 흘린다 */
+const planEasy=(k,p)=>s=>{const r=AGENTS[k].plan(s),h=i=>{let x=Math.imul(state.rs^i*0x9E3779B1,0x85EBCA6B);x^=x>>>13;return((Math.imul(x,0xC2B2AE35)>>>0)/4294967296)};const cut=new Set(Object.keys(r.rec).filter((id,i)=>id!=='$buy'&&h(i+1)<p));for(const id of cut)delete r.rec[id];if(r.rec.$buy)r.rec.$buy=r.rec.$buy.filter((_,i)=>h(i+997)>=p*.6);r.items=(r.items||[]).filter(x=>!cut.has(x.u));return r};

@@ -401,6 +401,7 @@ const TOK=/점령|상실|제재|봉쇄|붕괴|전력 부족|완공|기반시설|
 /* 턴 결과를 카드 한 장으로 묶는다. 지도를 누르면 접히고, 카드를 누르면 전체 기록이 열린다 */
 let newsTm=0,newsAt=0;
 function toastTurn(e){
+  if(state.over){$('news').hidden=true;return}
   const vs=viewSide(),L=[],city={B:[],R:[]},loot={B:0,R:0},sup={B:0,R:0},kill={B:0,R:0};
   for(const r of e.res){
     const m=r.pol&&/^(.+?) 상실 · .+ 지지도 -([\d.]+)$/.exec(r.pol);
@@ -601,6 +602,7 @@ function renderHist(){
 }
 function renderBanner(){
   const o=state.over;$('banner').hidden=!o;if(!o)return;
+  $('news').hidden=true;   // 턴 결과 카드가 승패 글자를 덮지 않게 한다
   const hs=ctl.B==='human'?'B':ctl.R==='human'?'R':null;
   $('bw').textContent=o.w==='D'?'무승부':hs?(o.w===hs?'승리':'패배'):`${SN[o.w]} 승리`;
   $('bw').style.color=o.w==='D'?'var(--ink)':o.w==='B'?'#8db6ff':'#ff9d93';
@@ -694,9 +696,7 @@ function renderRules(){
 /* 난이도는 AI 이름을 몰라도 고를 수 있게 한 묶음이다. 벤치마크 목록에는 넣지 않는다 */
 const LV={lvE:['쉬움','명령 일부를 놓치고 생산도 느리다. 규칙을 익힐 때.'],lvM:['보통','수비 위주로 움직이고 빈틈을 노린다.'],lvH:['어려움','가장 강한 AI. 기반시설과 미사일 포대부터 노린다.']};
 let mLv='lvM',mMe='B',newArm=0;
-/* 난이도용 AI: 이미 있는 AI를 그대로 쓰고, 쉬움만 명령 일부를 흘린다 */
-const easy=(k,p)=>s=>{const r=AGENTS[k].plan(s),h=i=>{let x=Math.imul(state.rs^i*0x9E3779B1,0x85EBCA6B);x^=x>>>13;return((Math.imul(x,0xC2B2AE35)>>>0)/4294967296)};const cut=new Set(Object.keys(r.rec).filter((id,i)=>id!=='$buy'&&h(i+1)<p));for(const id of cut)delete r.rec[id];if(r.rec.$buy)r.rec.$buy=r.rec.$buy.filter((_,i)=>h(i+997)>=p*.6);r.items=(r.items||[]).filter(x=>!cut.has(x.u));return r};
-Object.assign(AGENTS,{lvE:{n:'쉬움',plan:easy('ruleD',.5)},lvM:{n:'보통',plan:s=>AGENTS.ruleD.plan(s)},lvH:{n:'어려움',plan:s=>AGENTS.tP.plan(s)}});
+Object.assign(AGENTS,{lvE:{n:'쉬움',plan:planEasy('ruleD',.5)},lvM:{n:'보통',plan:s=>AGENTS.ruleD.plan(s)},lvH:{n:'어려움',plan:s=>AGENTS.tP.plan(s)}});
 function openMenu(){
   $('menu').hidden=false;const live=mode!=='menu'&&state&&!state.over,d=live&&mode==='play'?null:saved();
   $('mResume').hidden=!(live&&mode==='watch');
