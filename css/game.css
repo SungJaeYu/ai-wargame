@@ -74,6 +74,11 @@ main{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(32
 #ltr{pointer-events:none}
 .hx,.mv,.ea,.pl,.tl,.rg{vector-effect:non-scaling-stroke}
 .mv{fill:#fff;fill-opacity:.24;stroke:#fff;stroke-width:1.7;stroke-opacity:.92}
+.mv.r1{fill:#ff8a6b;fill-opacity:.3;stroke:#ffb09a}.mv.r2{fill:#ff2f1c;fill-opacity:.5;stroke:#ff6a55;stroke-width:2.2}
+/* 지금 보이는 적의 공격 범위 */
+.rza,.rz,.rzl{pointer-events:none;vector-effect:non-scaling-stroke}.rza{fill:#ff3a26;fill-opacity:.13}.rz{fill:#ff3a26;fill-opacity:.42}.rz.mvd{fill-opacity:.17}
+.rzl{fill:none;stroke:#ff5a45;stroke-width:2.6;stroke-linecap:round}.rzl.mvd{stroke-width:2;stroke-dasharray:6 5}.pl.fo{stroke:#fff;stroke-width:2.8}
+#ucard.foe .sp{clear:both}#ucard p.sp.bad{color:#ff9d8c;font-weight:600}#ucard .todo .rg1{background:#6b261d;color:#ffe1db}
 .ea{fill:var(--amb);fill-opacity:.3;stroke:var(--amb);stroke-width:1.8}
 .tg{fill:#ff3b2a1f;stroke:#ff5a47;stroke-width:2.8}.tgx{stroke:#fff;stroke-width:2.6;stroke-linecap:round}
 .pl{fill:none;stroke:var(--amb);stroke-width:2.2;stroke-dasharray:3 3}
