@@ -228,7 +228,7 @@ let scars=[];
 function addScar(i,z=1){if(scars.filter(s=>s.i===i).length>=4)scars.splice(scars.findIndex(s=>s.i===i),1);scars.push({i,x:X(i)+(Math.random()-.5)*30,y:Y(i)+6+(Math.random()-.5)*22,r:(3+Math.random()*3)*z});if(scars.length>90)scars.shift()}
 function drawScars(){
   let h='';
-  for(const s of scars){const[x,y,p]=pin(s.x,s.y),r=s.r*p,e=(k,c,o)=>`<ellipse cx="${f1(x)}" cy="${f1(y)}" rx="${f1(r*k)}" ry="${f1(r*k*.62)}" fill="${c}" fill-opacity="${o}"/>`;h+=`<g class="scar">${e(1.7,'#1a150c',.3)+e(1,'#120e08',.6)}</g>`}
+  for(const s of scars){const[x,y,p]=pin(s.x,s.y,UP(s.i)),r=s.r*p,e=(k,c,o)=>`<ellipse cx="${f1(x)}" cy="${f1(y)}" rx="${f1(r*k)}" ry="${f1(r*k*.62)}" fill="${c}" fill-opacity="${o}"/>`;h+=`<g class="scar">${e(1.7,'#1a150c',.3)+e(1,'#120e08',.6)}</g>`}
   const sm=new Set();for(const u of state.units)if(isFac(u)&&u.hp<=U[u.k].hp*.6)sm.add(u.i);for(const c of state.cities)if(c.dmg>.3)sm.add(c.i);
   for(const i of[...sm].slice(0,14))h+=`<g class="smk" transform="translate(${f1(PX(i)+7)},${f1(PY(i)-14)}) scale(${PS(i).toFixed(3)})"><circle r="4"/><circle r="5" style="animation-delay:-1.1s"/><circle r="4.5" style="animation-delay:-2.2s"/></g>`;
   $('ls').innerHTML=h;
@@ -246,7 +246,7 @@ function territory(vs){
 }
 function drawTerritory(){
   if(!lyTerr){$('ltr').innerHTML='';return}
-  if(!segs){segs=new Map();for(const[key,c]of EDGE)segs.set(key,segD(c[0],c[1]))}
+  if(!segs){segs=new Map();for(const[key,c]of EDGE)segs.set(key,segD(c[0],c[1],key))}
   const t=territory(viewSide()),fl={B:'',R:''},ed={B:'',R:'',F:''};
   for(let i=0;i<N;i++)if(t[i])fl[t[i]]+=hexD(i);
   for(const q of RIM){const o=t[q.n[0]];if(o&&q.n.every(i=>t[i]===o))fl[o]+=rimD(q)}
@@ -280,7 +280,7 @@ function drawPlan(){
   $('lp').innerHTML=h;$('lq').innerHTML=q;
 }
 /* 칸 묶음의 바깥 윤곽선 */
-function outl(f){if(!segs){segs=new Map();for(const[key,c]of EDGE)segs.set(key,segD(c[0],c[1]))}let d='';for(const[key,s]of segs)if(!f(Math.floor(key/N))!==!f(key%N))d+=s;return d}
+function outl(f){if(!segs){segs=new Map();for(const[key,c]of EDGE)segs.set(key,segD(c[0],c[1],key))}let d='';for(const[key,s]of segs)if(!f(Math.floor(key/N))!==!f(key%N))d+=s;return d}
 const hexes=(f,k)=>{let d='';for(let i=0;i<N;i++)if(f(i))d+=hexD(i,k);return d};
 /* 누른 적의 범위를 무엇을 기준으로 그리는가: 고른 아군, 아니면 지상·공중·해상 가운데 칠 수 있는 첫째 */
 const PRB=[{k:'inf'},{k:'ftr'},{k:'ddg'}];
@@ -645,6 +645,7 @@ function ucardHtml(u){
   if(['sam','shd','abm','itc','ddg','ffg'].includes(u.k))st.push(`이번 턴 사격 ${u.sh}`);
   if(EMIT.has(u.k))st.push(u.em?(u.k==='jam'?'재밍 중':'방사 중'):'무방사');
   if(u.k==='eng')st.push(`지뢰 ${u.mn}`);if(SMN[u.k])st.push(`기뢰 ${u.mn}`);if(u.k==='wing')st.push(`정비 부품 ${u.pt}/8`,`엄체호 ${u.hs||0}/${HAS_MAX}`,u.dis?'분산 배치':'집결 배치',...(u.rw?[`활주로 파손 ${u.rw}턴`]:[]));if(u.ni)st.push('야간 이동');if(u.k==='mnt')st.push(`적재 ${u.cg}/3`);if(u.k==='tnk')st.push(`급유 ${u.gs}`);
+  if(isG(u)&&!isFac(u)&&T[state.m[u.i]].d!==1)st.push(`${T[state.m[u.i]].n} 방어 ×${T[state.m[u.i]].d}${'hm'.includes(state.m[u.i])?' · 시야 +1':''}`);
   if(isG(u)&&!isFac(u)&&U[u.k].mv>0){const dg=digL(u),fl=fortL(u.i);if(dg||fl)st.push(`방어 ×${digF(u).toFixed(2)}${dg?` · 참호 ${dg}`:''}${fl?` · 진지 ${fl}`:''}`)}
   if(u.car)st.push(`탑재 ${u.car}`);if(u.k==='site')st.push(`${U[u.bt].n} ${u.bl}턴 남음`);
   if(isFac(u)){st.push(grid(u.s,u.i)?'송전 연결':'송전 끊김');if(PF.G&&LINES[u.k])st.push(`생산 라인 ${LINES[u.k]} · 대기 ${state.q[u.s].filter(q=>q.f===u.id).length}`);if(PWD[u.k])st.push(`전력 ${PWD[u.k]}`)}
@@ -900,7 +901,7 @@ function initMenu(){
 const TUT=[
   {t:'목표',b:'적 수도를 점령하거나, 거점의 65%를 3턴 연속 지키거나, 적 지상군을 전멸시키거나, 적 지지도를 0으로 만들면 승리. 25턴이 지나면 승점으로 판정한다. 맨 위 띠가 거점 점유율이다. 양측이 몰래 명령을 입력하고, 둘 다 확정하면 동시에 결과가 나온다.'},
   {sel:'#res',t:'자원',b:'자금으로 생산, 유류는 이동·출격에 소모, 전력은 공장 가동률. 지지도가 0이 되면 패배. 병력은 인구에서 나오고 동원으로 늘린다. 국제 여론이 떨어지면 수입가가 오르고, 높으면 해외 원조가 들어온다.'},
-  {sel:'#map',t:'지도',b:'색칠된 영역이 영토. 도시는 돈·병력을 만들고, 공장·정유소·발전소는 따로 표시된다. 칸에 마우스를 올리면 지형 방어 배수와 그 칸의 부대가 보인다. 두 손가락이나 휠로 확대하고 끌어서 움직인다. "표시"에서 부대를 입체 모형이나 기호로 바꾼다.'},
+  {sel:'#map',t:'지도',b:'색칠된 영역이 영토. 도시는 돈·병력을 만들고, 공장·정유소·발전소는 따로 표시된다. 솟아오른 칸은 언덕과 산지다. 언덕에 서면 방어가 1.5배, 시야가 1칸 늘어난다. 두 손가락이나 휠로 확대하고 끌어서 움직인다. "표시"에서 부대를 입체 모형이나 기호로 바꾼다.'},
   {sel:'#map',t:'부대 선택',b:'이름표에 부대 이름과 체력이 나온다. 파랑이 청군, 빨강이 홍군이고 물음표는 정체를 모르는 적이다. 아군 부대를 하나 누른다. 보병·전차 같은 지상군부터 시작하면 쉽다.',w:'부대를 선택하면 다음으로 넘어간다',ok:()=>hum&&hum.sel},
   {sel:'#ucard',t:'부대 카드',b:'체력·탄약·연료·방어 배수가 나온다. 아래 버튼으로 공격·사격·공병 작업(진지·지뢰·건설)을 고른다. 지도에 밝게 표시된 칸이 이동 가능 범위.'},
   {sel:'#map',t:'이동·공격',b:'표시된 칸을 누르면 이동 명령, 적을 누르면 공격 명령이 들어간다. 명령 중에는 화살표와 예상 피해만 보인다. 발견·피해·점령은 확정한 뒤 양쪽이 함께 움직이면서 정해진다.',w:'명령을 하나 내리면 다음으로 넘어간다',ok:()=>hum&&hum.e.items.length>0},
@@ -940,7 +941,10 @@ addEventListener('resize',()=>{applyV();if(tutI>=0)tutPlace()});
 
 /* ---------- events ---------- */
 $('map').addEventListener('click',ev=>{if(moved){moved=0;return}if(replaying)return;const p=ev.target.closest('[data-i]');if(p)onHex(+p.dataset.i)});
-$('map').addEventListener('mousemove',ev=>{const p=ev.target.closest('[data-i]');if(p)hexTip(+p.dataset.i,ev);else $('tip').hidden=true});
+/* 지형 말풍선은 마우스로 한 칸에 잠시 머물 때만. 손가락으로 누를 때는 화면을 가리므로 띄우지 않는다 */
+let tipI=-1,tipTm=0;const tipOff=()=>{clearTimeout(tipTm);tipI=-1;$('tip').hidden=true};
+$('map').addEventListener('pointermove',ev=>{if(ev.pointerType!=='mouse'||ev.buttons)return tipOff();const p=ev.target.closest('[data-i]'),i=p?+p.dataset.i:-1;if(i===tipI)return;tipOff();if(i<0)return;tipI=i;const at={clientX:ev.clientX,clientY:ev.clientY};tipTm=setTimeout(()=>{if(state&&tipI===i)hexTip(i,at)},450)});
+$('map').addEventListener('pointerdown',tipOff);
 $('map').addEventListener('wheel',ev=>{ev.preventDefault();zoomAt(Math.exp(-ev.deltaY*(ev.ctrlKey?.01:.0016)),ev.clientX,ev.clientY)},{passive:false});
 $('map').addEventListener('pointerdown',ev=>{if(Date.now()-newsAt>700)$('news').hidden=true;PT.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});moved=0;drag={x:ev.clientX,y:ev.clientY,vx:VW.x,vy:VW.y}});
 addEventListener('pointermove',ev=>{
@@ -950,7 +954,7 @@ addEventListener('pointermove',ev=>{
   o.x=ev.clientX;o.y=ev.clientY;if(!drag)return;const dx=ev.clientX-drag.x,dy=ev.clientY-drag.y;if(!moved&&Math.hypot(dx,dy)<6)return;moved=1;const e=fitS()*VW.k;VW.x=drag.vx-dx/e;VW.y=drag.vy-dy/e;applyV()});
 for(const e of['pointerup','pointercancel'])addEventListener(e,ev=>{PT.delete(ev.pointerId);drag=null});
 $('zIn').onclick=()=>zoomAt(1.5);$('zOut').onclick=()=>zoomAt(1/1.5);$('zFit').onclick=()=>{VW.k=1;applyV()};
-$('map').addEventListener('mouseleave',()=>{$('tip').hidden=true});
+$('map').addEventListener('pointerleave',tipOff);
 $('go').onclick=()=>{if(running){running=false;renderHud();return}if(state.over)return;running=true;renderHud();loop()};
 $('step').onclick=()=>stepOnce();
 $('skip').onclick=()=>{if(showing)skip=true};

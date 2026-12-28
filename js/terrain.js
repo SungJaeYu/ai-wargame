@@ -17,12 +17,12 @@ const NZ=(()=>{let c=null;return()=>{if(c)return c;const n=512,mk=(sd,ridge)=>{c
   for(let y=0;y<n;y++){const y0=ix[y]*f,y1=((ix[y]+1)%f)*f,ty=fx[y];for(let x=0;x<n;x++){const x0=ix[x],x1=(x0+1)%f,tx=fx[x],a=g[y0+x0]+(g[y0+x1]-g[y0+x0])*tx,b=g[y1+x0]+(g[y1+x1]-g[y1+x0])*tx;let v=a+(b-a)*ty;if(ridge)v=1-Math.abs(v*2-1);o[y*n+x]+=v*amp}}tot+=amp;amp*=.55}
   let lo=9,hi=-9;for(const v of o){if(v<lo)lo=v;if(v>hi)hi=v}for(let i=0;i<o.length;i++)o[i]=(o[i]-lo)/(hi-lo);return o};
   return c={a:mk(11,0),b:mk(77,0),r:mk(5,1)}}})();
-/* 헥스값 → 6px 간격 격자의 부드러운 장. 0 물 1 깊은 물 2 높이 3 숲 4 습지 5 사구 6 시가지 7 얼음 */
+/* 헥스값 → 6px 간격 격자의 부드러운 장. 0 물 1 깊은 물 2 높이 3 숲 4 습지 5 사구 6 시가지 7 얼음 8 고지대(언덕과 산지) */
 let FLD={k:''};
 function fieldOf(st){
   const key=st.seed+(st.map||'coast')+st.m.join('');if(FLD.k===key)return FLD;
-  const m=st.m,{a:NA_,b:NB_,r:NR}=NZ(),G=6,fw=Math.ceil(MW/G)+2,fh=Math.ceil(MH/G)+2,K=8,F=new Float32Array(fw*fh*K),Wt=new Float32Array(fw*fh),R=HD*1.02;
-  const V={w:[1,0,0,0,0,0,0,0],b:[1,0,0,0,0,0,0,0],s:[1,1,0,0,0,0,0,0],h:[0,0,.56,0,0,0,0,0],m:[0,0,1,0,0,0,0,0],f:[0,0,.06,1,0,0,0,0],k:[0,0,0,0,1,0,0,0],d:[0,0,.1,0,0,1,0,0],c:[0,0,0,0,0,0,1,0],u:[0,0,0,0,0,0,1,0],i:[0,0,0,0,0,0,.8,0],a:[0,0,0,0,0,0,.35,0],v:[0,0,0,0,0,0,.45,0],e:[0,0,0,0,0,0,0,1],p:[0,0,0,0,0,0,0,0]};
+  const m=st.m,{a:NA_,b:NB_,r:NR}=NZ(),G=6,fw=Math.ceil(MW/G)+2,fh=Math.ceil(MH/G)+2,K=9,F=new Float32Array(fw*fh*K),Wt=new Float32Array(fw*fh),R=HD*1.02;
+  const V={w:[1,0,0,0,0,0,0,0],b:[1,0,0,0,0,0,0,0],s:[1,1,0,0,0,0,0,0],h:[0,0,.1,0,0,0,0,0,1],m:[0,0,1,0,0,0,0,0,1],f:[0,0,.06,1,0,0,0,0],k:[0,0,0,0,1,0,0,0],d:[0,0,.1,0,0,1,0,0],c:[0,0,0,0,0,0,1,0],u:[0,0,0,0,0,0,1,0],i:[0,0,0,0,0,0,.8,0],a:[0,0,0,0,0,0,.35,0],v:[0,0,0,0,0,0,.45,0],e:[0,0,0,0,0,0,0,1],p:[0,0,0,0,0,0,0,0]};
   const put=(cx,cy,v)=>{const x0=Math.max(0,Math.ceil((cx-R)/G)),x1=Math.min(fw-1,Math.floor((cx+R)/G)),y0=Math.max(0,Math.ceil((cy-R)/G)),y1=Math.min(fh-1,Math.floor((cy+R)/G));for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const dx=x*G-cx,dy=y*G-cy,d=1-(dx*dx+dy*dy)/(R*R);if(d<=0)continue;const k=d*d,o=(y*fw+x);Wt[o]+=k;for(let j=0;j<K;j++)if(v[j])F[o*K+j]+=v[j]*k}};
   for(let i=0;i<N;i++){const v=V[m[i]]||V.p,c=i%W,y=i/W|0;put(X(i),Y(i),v);
     if(c===0)put(X(i)-1.5*S,Y(i)-HD/2,v),put(X(i)-1.5*S,Y(i)+HD/2,v);if(c===W-1)put(X(i)+1.5*S,Y(i)-HD/2,v),put(X(i)+1.5*S,Y(i)+HD/2,v);if(y===0)put(X(i),Y(i)-HD,v);if(y===H-1)put(X(i),Y(i)+HD,v)}
@@ -34,20 +34,27 @@ function fieldOf(st){
   const wet=(x,y,wx,wy,nf)=>{let v=at(wx,wy,0)+(nf-.5)*.10;if(isl){const d=Math.hypot(wx-isl[0],(wy-isl[1])*.94);if(d<48)v=Math.max(v,.86-Math.abs(d-30)/14)}return v};
   return FLD={k:key,at,ny,wet,NA_,NB_,NR};
 }
+/* 고지대: 언덕 칸은 둘레가 비탈지고 위가 평평한 대지로 솟는다. 0 아래 ~ 1 위. 칸 모양을 따라가도록 조금만 흔든다 */
+const MESA=14,mesa=(at,x,y,n2,n3)=>{const v=at(x+(n2-.5)*5,y+(n3-.5)*5,8),t=v<.3?0:v>.5?1:(v-.3)/.2;return t*t*(3-2*t)},mesaH=hi=>{const t=Math.max(0,Math.min(1,(hi-.4)/.5));return MESA*(1-.85*t*t*(3-2*t))};
 /* 높이장과 빛. 결과를 RL에 두고 칸 좌표까지 맞춘다 */
 function relief(st){
   const key=st.seed+(st.map||'coast')+st.m.join('');if(RL&&RL.k===key)return RL;
-  const{at,ny,wet,NA_,NB_,NR}=fieldOf(st),m=st.m,g=3,w=Math.ceil(MW/g)+1,h=Math.ceil(MH/g)+1,Z=new Float32Array(w*h),ss=(a,b,v)=>{const t=v<a?0:v>b?1:(v-a)/(b-a);return t*t*(3-2*t)};
-  const PK=[];for(let i=0;i<N;i++)if(m[i]==='m'||m[i]==='h'){const r=mkRng(st.seed*17+(i%W>MID?mir(i):i)*331);PK.push([X(i)+(r()-.5)*16*(i%W>MID?-1:1),Y(i)+(r()-.5)*14,m[i]==='m'?20+r()*20:6+r()*7,m[i]==='m'?31:29])}
+  const{at,ny,wet,NA_,NB_,NR}=fieldOf(st),m=st.m,g=3,w=Math.ceil(MW/g)+1,h=Math.ceil(MH/g)+1,Z=new Float32Array(w*h),M=new Float32Array(w*h),ss=(a,b,v)=>{const t=v<a?0:v>b?1:(v-a)/(b-a);return t*t*(3-2*t)};
+  const PK=[];for(let i=0;i<N;i++)if(m[i]==='m'){const r=mkRng(st.seed*17+(i%W>MID?mir(i):i)*331);PK.push([X(i)+(r()-.5)*16*(i%W>MID?-1:1),Y(i)+(r()-.5)*14,20+r()*20,31])}
   for(let j=0,o=0;j<h;j++)for(let i=0;i<w;i++,o++){
     const x=i*g,y=j*g,xi=x|0,yi=y|0,n1=ny(NA_,xi,yi),n2=ny(NB_,xi,yi),nf=ny(NB_,xi*3,yi*3),wx=x+(n2-.5)*34,wy=y+(ny(NA_,xi+91,yi+40)-.5)*34;
     const hi=at(wx,wy,2),r=ny(NR,xi,yi),r2=ny(NR,xi*2,yi*2);
     let z=Math.pow(hi,1.4)*(9+34*r)+hi*9*r2+(n1-.5)*3.4+at(wx,wy,5)*(4+5*Math.sin((x*.12+y*.2)+n1*14));
     const tn=at(x,y,6);z*=1-.85*ss(.2,.7,tn);
+    const wt=ss(.4,.5,wet(x,y,wx,wy,nf));M[o]=mesa(at,x,y,n2,ny(NA_,xi+91,yi+40))*mesaH(hi)*(1-wt);
     z-=at(wx,wy,4)*2+at(wx,wy,7)*4;
-    z+=(-7-z)*ss(.4,.5,wet(x,y,wx,wy,nf));
+    z+=(-7-z)*wt;
     Z[o]=z}
   for(const[cx,cy,a,R]of PK)for(let j=Math.max(0,Math.ceil((cy-R)/g));j<=Math.min(h-1,(cy+R)/g);j++)for(let i=Math.max(0,Math.ceil((cx-R)/g));i<=Math.min(w-1,(cx+R)/g);i++){const d=Math.hypot(i*g-cx,j*g-cy)/R;if(d<1){const o=j*w+i;if(Z[o]>-3)Z[o]+=a*Math.pow(1-d,1.25)*(.3+1.05*ny(NR,(i*g*1.5)|0,(j*g*1.5)|0))}}
+  const Pb=playZ(Z,w,h,g),up=Array.from({length:N},(_,i)=>m[i]==='h'||m[i]==='m'?mesaH(at(X(i),Y(i),2)):0);for(let o=0;o<Z.length;o++)Z[o]+=M[o];
+  /* 뒤 칸이 너무 가려지면 누를 자리가 없다. 비탈과 겹친 언덕은 칸 높이를 그만큼 줄인다 */
+  {const pz_=(x,y)=>Pb[Math.max(0,Math.min(h-1,Math.round(y/g)))*w+Math.max(0,Math.min(w-1,Math.round(x/g)))];
+    for(let i=W;i<N;i++)if(up[i]){const x=X(i),y=Y(i),b=pz_(x,y-HD);up[i]=Math.max(0,Math.min(up[i],15-(pz_(x,y-HD/2)-b),19-(pz_(x,y)-b)))}}
   /* 빛: 기울기 × 드리운 그림자 × 골짜기 어두움 */
   const L=new Float32Array(w*h),z=(i,j)=>Z[(j<0?0:j>h-1?h-1:j)*w+(i<0?0:i>w-1?w-1:i)],st_=6,dx=SUN[0]/Math.hypot(SUN[0],SUN[1]),dy=SUN[1]/Math.hypot(SUN[0],SUN[1]),tn=SUN[2]/Math.hypot(SUN[0],SUN[1]);
   for(let j=0,o=0;j<h;j++)for(let i=0;i<w;i++,o++){
@@ -56,7 +63,7 @@ function relief(st){
     if(c>-6)for(let k=1;k<=12;k++){const d=k*st_,v=z(Math.round(i+dx*d/g),Math.round(j+dy*d/g))-(c+tn*d);if(v>sh)sh=v}
     const ao=c-(z(i-4,j)+z(i+4,j)+z(i,j-4)+z(i,j+4))/4;
     L[o]=Math.max(.34,Math.min(1.5,(.36+.64*l)*(1-.42*Math.min(1,sh/4))+Math.max(-.16,Math.min(.14,ao*.03))))}
-  RL={k:key,g,w,h,Z,L,P:playZ(Z,w,h,g)};setHexes(m);return RL;
+  RL={k:key,g,w,h,Z,L,P:Pb,up};setHexes(m);return RL;
 }
 /* 위에서 본 땅 색(빛 없음) */
 function paintGround(st,q){
@@ -77,6 +84,10 @@ function paintGround(st,q){
       const dn=cl((at(wx,wy,5)-.25)*2.4);if(dn>0){const rp=Math.sin((x*.32+y*.62)+n1*26)*9;r=mix(r,C.dn[0]+rp,dn);g=mix(g,C.dn[1]+rp,dn);b=mix(b,C.dn[2]+rp*.8,dn)}
       const mr=cl((at(wx,wy,4)-.25)*2.6);if(mr>0){r=mix(r,C.mr[0],mr);g=mix(g,C.mr[1],mr);b=mix(b,C.mr[2],mr);const pd=cl((n2*.6+nf*.4-.53)*14)*mr;r=mix(r,C.wt[0][0]*.78,pd);g=mix(g,C.wt[0][1]*.82,pd);b=mix(b,C.wt[0][2]*.86,pd)}
       const hi=at(wx,wy,2),z=zAt(x,y),rk=cl((hi-.2)*1.9+(n2-.5)*.7);if(rk>0){const v=ny(NR,xi,yi);r=mix(r,mix(C.rk[0][0],C.rk[1][0],v),rk);g=mix(g,mix(C.rk[0][1],C.rk[1][1],v),rk);b=mix(b,mix(C.rk[0][2],C.rk[1][2],v),rk)}
+      const up=mesa(at,x,y,n2,ny(NA_,xi+91,yi+40))*cl(1.3-hi*1.1);
+      if(up>0){ // 고지대: 위는 밝은 마른 땅, 둘레는 층진 바위 비탈
+        const v=ny(NR,xi,yi),k=up*(.34+.3*n1),cf=cl(4*up*(1-up)*1.5-.12),s=.66+.13*Math.sin(z*1.7+n1*7)+(nf-.5)*.3;
+        r=mix(mix(r,C.rk[1][0]*1.1,k),mix(C.rk[0][0],C.rk[1][0],v*.5)*s,cf);g=mix(mix(g,C.rk[1][1]*1.1,k),mix(C.rk[0][1],C.rk[1][1],v*.5)*s,cf);b=mix(mix(b,C.rk[1][2]*1.06,k),mix(C.rk[0][2],C.rk[1][2],v*.5)*s,cf)}
       if(snowy&&hi>.4){const sc=cl((z-(snowy<.5?16:31)+(nf-.5)*16+(ny(NR,xi*2,yi*2)-.5)*-18)/8);r=mix(r,222,sc);g=mix(g,228,sc);b=mix(b,236,sc)}
       const tn=cl((at(x,y,6)-.35+(nf-.5)*.25)*2.2)*.8;if(tn>0){r=mix(r,C.tn[0],tn);g=mix(g,C.tn[1],tn);b=mix(b,C.tn[2],tn)}
       if(wat>.36){const k=cl((wat-.36)/.1);r=mix(r,C.sand[0],k);g=mix(g,C.sand[1],k);b=mix(b,C.sand[2],k)}
