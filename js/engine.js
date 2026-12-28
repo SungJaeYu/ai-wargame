@@ -343,10 +343,10 @@ function reachN(u){
 }
 function moveN(u,dest,R){
   const p=[];for(let j=dest;j!==-1;j=R.M.get(j).p)p.unshift(j);
-  const from=u.i;let note='';
-  for(let k=1;k<p.length;k++){const nx=p[k];const pc=cityAt(nx)?.port;if(!pc&&state.units.some(e=>e.hp>0&&e.s!==u.s&&isN(e)&&e.i===nx)){note='숨은 적 함정과 조우해 정지';break}u.i=nx}
+  const from=u.i,vis=e=>!REC||e.s===u.s||sees(u.s,e);let note=''; // 계획 중에는 보이는 적함만 안다
+  for(let k=1;k<p.length;k++){const nx=p[k];const pc=cityAt(nx)?.port;if(!pc&&state.units.some(e=>e.hp>0&&e.s!==u.s&&isN(e)&&e.i===nx&&vis(e))){note='숨은 적 함정과 조우해 정지';break}u.i=nx}
   let ix=p.indexOf(u.i);
-  while(ix>0&&!cityAt(u.i)?.port&&state.units.some(x=>x!==u&&x.hp>0&&isN(x)&&x.i===u.i)){ix--;u.i=p[ix]}
+  while(ix>0&&!cityAt(u.i)?.port&&state.units.some(x=>x!==u&&x.hp>0&&isN(x)&&x.i===u.i&&vis(x))){ix--;u.i=p[ix]}
   if(u.car){const c=byId(u.car);if(c)c.i=u.i}
   if(u.i!==from)useOil(u);
   u.mv=1;u.rv=0;bump();updateSeen();
