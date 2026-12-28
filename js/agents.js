@@ -134,5 +134,22 @@ const WG={
     return this.summary();
   }
 };
-/* 쉬운 상대: 다른 AI의 명령 가운데 p만큼, 생산 주문은 그 60%만큼 흘린다. 같은 상황이면 늘 같은 명령을 흘린다 */
-const planEasy=(k,p)=>s=>{const r=AGENTS[k].plan(s),h=i=>{let x=Math.imul(state.rs^i*0x9E3779B1,0x85EBCA6B);x^=x>>>13;return((Math.imul(x,0xC2B2AE35)>>>0)/4294967296)};const cut=new Set(Object.keys(r.rec).filter((id,i)=>id!=='$buy'&&h(i+1)<p));for(const id of cut)delete r.rec[id];if(r.rec.$buy)r.rec.$buy=r.rec.$buy.filter((_,i)=>h(i+997)>=p*.6);r.items=(r.items||[]).filter(x=>!cut.has(x.u));return r};
+/* 쉬운 상대: 다른 계획(f)의 명령 가운데 p만큼, 생산 주문은 그 60%만큼 흘린다. 같은 상황이면 늘 같은 명령을 흘린다 */
+const planEasy=(f,p)=>s=>{const r=f(s),h=i=>{let x=Math.imul(state.rs^i*0x9E3779B1,0x85EBCA6B);x^=x>>>13;return((Math.imul(x,0xC2B2AE35)>>>0)/4294967296)};const cut=new Set(Object.keys(r.rec).filter((id,i)=>id!=='$buy'&&h(i+1)<p));for(const id of cut)delete r.rec[id];if(r.rec.$buy)r.rec.$buy=r.rec.$buy.filter((_,i)=>h(i+997)>=p*.6);r.items=(r.items||[]).filter(x=>!cut.has(x.u));return r};
+/* ---------- 직접 명령과 참모 ----------
+   사람이 하는 판에서는 양쪽 모두 한 턴에 CMDN개 부대만 직접 명령한다. 나머지는 고른 방침에 따라 참모가 움직인다.
+   생산은 세지 않는다. 직접 '대기'시킨 부대도 세지 않고, 참모가 건드리지 않는다 */
+const CMDN=8;
+const STAFF={A:{n:'공격',d:'도시를 노리고 앞으로 나간다',b:'A',p:{}},M:{n:'균형',d:'빈틈이 보이면 나가고 아니면 지킨다',b:'D',p:{pres:0}},D:{n:'수비',d:'우리 도시와 진지를 지킨다',b:'D',p:{pres:0,adv:.4,terr:14,hqDef:20,infDef:7,digStay:5,thr:4}}};
+const staffPlan=(s,st,pre,noBuy)=>planAI(s,STAFF[st].b,STAFF[st].p,pre||{},noBuy);
+const cmdUsed=rec=>Object.keys(rec||{}).filter(id=>id!=='$buy'&&!rec[id].hold).length;
+/* AI 지휘관: 자기 계획 가운데 참모와 생각이 다른 명령만 중요한 순서로 n개 직접 내린다 */
+function cmdPlan(k,st='M',n=CMDN){return s=>{
+  const m=AGENTS[k].plan(s),b=staffPlan(s,st,null,1).rec,v=id=>{const o=m.rec[id],u=byId(id);let x=0;
+    if(o.at){const e=byId(o.at.e)||state.units.find(e=>e.sig===o.at.e);x+=4+(e?PRIO[e.k]||0:0)}
+    if(o.mv!=null&&o.mv!==u.i){const c=cityAt(o.mv);x+=2+(canCap(u.k)&&c&&c.o!==s?6+cityPt(c)*3:0)+(MAN.has(u.k)?2:0)}
+    if(o.act)x+=4;return x};
+  const ids=Object.keys(m.rec).filter(id=>id!=='$buy'&&byId(id)&&JSON.stringify(m.rec[id])!==JSON.stringify(b[id])).map((id,i)=>({id,i,v:v(id)})).sort((p,q)=>q.v-p.v||p.i-q.i).slice(0,n);
+  const pre={};for(const{id}of ids)pre[id]=m.rec[id];if(m.rec.$buy)pre.$buy=m.rec.$buy;
+  const r=staffPlan(s,st,pre,1);r.assess=m.assess;r.plan=m.plan;r.n=ids.length;
+  const own=new Set(ids.map(x=>x.id));r.items=[...(m.items||[]).filter(x=>own.has(x.u)||x.u==='생산'),...r.items];return r}}

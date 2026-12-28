@@ -1013,19 +1013,36 @@ function aiDuty(s){
     if(c.length>=(df?2:1))for(const{u}of c)D[u.id]={t:'raid',g:eh};
   }
 }
-function planAI(s,sty,over){
+/* 이미 정해진 명령(pre)을 계획용 상태에 먼저 적용한다. 남은 부대는 그 결과를 보고 계획한다.
+   여기서 나온 전투 결과는 예상일 뿐이고, 기록에는 받은 명령을 그대로 넣는다 */
+function applyPre(s,pre){
+  const L=Object.entries(pre).filter(([id])=>id!=='$buy').map(([id,o])=>({u:byId(id),o})).filter(x=>x.u&&x.u.s===s&&x.u.hp>0).sort((a,b)=>ORD.indexOf(a.u.k)-ORD.indexOf(b.u.k)),r={};
+  for(const{u,o}of L){if(o.ni)setNi(u,1,r);if('dis'in o)setDis(u,o.dis,r);if('em'in o)setEm(u,o.em,r);if(o.lo&&u.ld)setLoadout(u,o.lo);if(o.nl)u.nl=o.nl}
+  for(const{u,o}of L)if(o.mv!=null&&u.hp>0&&!u.cr){
+    if(isA(u))moveA(u,o.mv);
+    else if(o.mv!==u.i){const R=reach(u);if(R.M.has(o.mv))moveG(u,o.mv,R);else{u.i=o.mv;bump()}}
+    u.mv=1}
+  for(const{u,o}of L)if(o.act&&u.hp>0&&!u.cr)engDo(u,o.act.ty,o.act.h);
+  for(const k of pre.$buy||[])buy(s,k);
+  for(const{u,o}of L)if(o.at&&u.hp>0&&!u.cr){const e=byId(o.at.e)||state.units.find(x=>x.sig&&x.sig===o.at.e&&x.s!==s),k=e&&e.hp>0?atkKind(u,e):null;if(k)fight(u,e,k)}
+  for(const{u,o}of L){if(o.after!=null&&u.hp>0&&isA(u))moveA(u,o.after);u.mv=1;u.fi=1}
+  state.over=null;
+}
+function planAI(s,sty,over,pre,noBuy){
   const sty0=sty;
   const real=state;state=planState(s);bump();REC={};
   const P0=Object.assign({},PDEF[sty==='A'?'A':'D'],over||{});
   const pres=state.eco[s].sup<P0.pres&&sty==='D';if(pres)sty='A';
   AP=pres?Object.assign({},PDEF.A,over||{}):P0;
+  if(pre)applyPre(s,pre);
   const rs=ruleSummary(s,sty),items=[];
   state.__al=new Set(state.units.filter(x=>x.hp>0&&x.s!==s).map(x=>x.id));aiDuty(s);
   if(AP.focus>0)rs.plan=opPlan(s,real)+' · '+rs.plan;if(pres)rs.plan='정치적 압박(지지도 하락): 정부가 성과를 요구해 공세로 전환. '+rs.plan;
   state.__salvo=planSalvo(s);state.__pkg=seadPkg(s);
-  for(const u of ruleOrder(s)){if(u.hp<=0||u.cr)continue;items.push(ruleAct(u,sty))}
-  const bought=aiBuy(s,sty);if(bought.length)items.push({u:'생산',k:null,act:bought.join(', '),why:`자금 ${state.eco[s].m}`});
+  for(const u of ruleOrder(s)){if(u.hp<=0||u.cr||pre&&pre[u.id])continue;items.push(ruleAct(u,sty))}
+  const bought=noBuy?[]:aiBuy(s,sty);if(bought.length)items.push({u:'생산',k:null,act:bought.join(', '),why:`자금 ${state.eco[s].m}`});
   const rec=REC;REC=null;state=real;bump();AP=null;
+  if(pre)for(const id in pre){if(id==='$buy')continue;if(pre[id].hold)delete rec[id];else rec[id]=pre[id]}
   return{rec,items,assess:rs.assess,plan:rs.plan};
 }
 function shuf(a){a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}

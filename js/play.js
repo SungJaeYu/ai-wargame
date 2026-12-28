@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id);
 const colr=s=>s==='B'?'var(--blue)':'var(--red)';
 const SPD={slow:1000,mid:520,fast:160,max:0};
 const AN=k=>k==='human'?'사람':AGENTS[k]?AGENTS[k].n:k;
-let ctl={B:'human',R:'ruleA'},mode='menu',view='all',speed='mid',running=false,busy=false,runId=0,hum=null,act=0,hist=[],drawnV=-1,insp=null,lyTerr=true,lyRng=true,lyLbl=false,sndOn=true,lyKz=true,lyMdl=true,prodTab='G',clrArm=0,lastRep=null,replaying=false;
+let ctl={B:'human',R:'ruleA'},mode='menu',view='all',speed='mid',running=false,busy=false,runId=0,hum=null,hist=[],drawnV=-1,insp=null,lyTerr=true,lyRng=true,lyLbl=false,sndOn=true,lyKz=true,lyMdl=true,prodTab='G',clrArm=0,lastRep=null,replaying=false;
 try{const p=JSON.parse(localStorage.getItem('wg5-pref')||'{}');if(SPD[p.speed]!==undefined)speed=p.speed;if(p.view)view=p.view;if(p.ly2){[lyTerr,lyRng,lyLbl,sndOn,lyKz=true,lyMdl=true]=p.ly2}hist=JSON.parse(localStorage.getItem('wg5-hist')||'[]');if(!Array.isArray(hist))hist=[]}catch(e){}
 const savePref=()=>{try{localStorage.setItem('wg5-pref',JSON.stringify({speed,view,ly2:[lyTerr,lyRng,lyLbl,sndOn,lyKz,lyMdl]}))}catch(e){}};
 const saveHist=()=>{try{localStorage.setItem('wg5-hist',JSON.stringify(hist.slice(-300)))}catch(e){}};
@@ -20,8 +20,8 @@ const freeze=st=>{const{log,...r}=st;return JSON.stringify(r)};
 function save(go=0){
   if(mode!=='play'||!turn0||replaying)return;
   const cur=state.log[0],log=state.log.filter(e=>!(e===cur&&!e.res.length)).slice(0,12);
-  const plan=REC&&(hum||go)?`{"s":"${state.__ps}","go":${go},"rec":${JSON.stringify(REC)},"items":${JSON.stringify(cur?.sides[state.__ps]?.items||[])},"st":${freeze(state)}}`:'null';
-  try{localStorage.setItem(SAVEK,`{"v":${SAVEV},"ctl":${JSON.stringify(ctl)},"map":"${state.map}","seed":${state.seed},"turn":${state.turn},"n":${plan==='null'?0:cur?.sides[state.__ps]?.items?.length||0},"log":${JSON.stringify(log)},"plan":${plan},"st":${turn0}}`)}catch(e){}
+  const plan=REC&&(hum||go)?`{"s":"${state.__ps}","go":${go},"rec":${JSON.stringify(REC)},"items":${JSON.stringify(cur?.sides[state.__ps]?.items||[])},"n":${cur?.sides[state.__ps]?.n??null},"m":${cur?.sides[state.__ps]?.m??null},"st":${freeze(state)}}`:'null';
+  try{localStorage.setItem(SAVEK,`{"v":${SAVEV},"ctl":${JSON.stringify(ctl)},"map":"${state.map}","seed":${state.seed},"turn":${state.turn},"n":${plan==='null'?0:cur?.sides[state.__ps]?.m??cur?.sides[state.__ps]?.items?.length??0},"log":${JSON.stringify(log)},"plan":${plan},"st":${turn0}}`)}catch(e){}
 }
 const dropSave=()=>{turn0='';try{localStorage.removeItem(SAVEK)}catch(e){}};
 function saved(){try{const d=JSON.parse(localStorage.getItem(SAVEK)||'null');return d&&d.v===SAVEV&&d.st&&MAPS[d.map]&&['B','R'].every(s=>d.ctl[s]==='human'||AGENTS[d.ctl[s]])?d:null}catch(e){return null}}
@@ -30,28 +30,65 @@ function intel(s){const o=new Set();for(const e of state.units)if(e.s!==s){if(e.
 /* 명령 결과로 정체를 모르던 적이 드러났는가: 숨은 적의 사격·요격은 시야에 안 잡혀도 정찰이 된다 */
 const leak=(L,k0)=>L.some(r=>(r.shots||[]).some(x=>!k0.has('!'+x.z))||r.at&&(r.at.icp?!k0.has('!'+r.at.icp):/무력화|휴대용 대공|근접 방어/.test(r.at.ex||'')));
 /* 명령 하나를 내린다. 실제로 기록이 바뀐 명령만 되돌리기 목록에 넣는다 */
-async function order(fn){
+function order(fn){
   if(!hum||replaying)return;
   const h=hum,b={st:freeze(state),rec:JSON.stringify(REC),n:h.e.items.length,sel:h.sel},k0=intel(h.s);
-  await fn();
+  fn();
   if(hum!==h||JSON.stringify(REC)===b.rec)return;
   if([...intel(h.s)].some(x=>!k0.has(x))||leak(h.e.items.slice(b.n),k0)){undo=[];h.lock=1}else{h.lock=0;undo.push(b);if(undo.length>80)undo.shift()}
-  save();renderHud();
+  save();renderHud();staffSoon();
 }
 function undoLast(){
-  if(!hum||act||replaying)return;
+  if(!hum||replaying)return;
   if(!undo.length){toast(hum.lock?'새로 적을 발견한 명령이라 되돌릴 수 없다':'되돌릴 명령이 없다');return}
   const b=undo.pop(),log=state.log;state=JSON.parse(b.st);state.log=log;REC=JSON.parse(b.rec);
   const gone=hum.e.items.splice(b.n);hum.mode=null;hum.sel=b.sel&&byId(b.sel)?b.sel:null;
-  snap=1;bump();updateSeen();save();renderAll();if(!$('prod').hidden)renderProd();
+  snap=1;bump();updateSeen();save();renderAll();staffSoon();if(!$('prod').hidden)renderProd();
   const g=gone.find(x=>!x.err)||{},u=byId(g.u);toast(`되돌림: ${u?`${u.id} ${U[u.k].n} `:''}${g.mv||g.act||(g.at?'공격':'설정 변경')}`);
+}
+/* ---------- 참모 ----------
+   직접 명령하지 않은 부대의 계획. 턴 시작 상태에 지금까지의 명령을 얹어 다시 짠다. 화면에 보인 계획이 확정 때 그대로 실행된다 */
+let staff={st:'M',buy:true,show:true},plan=null,planTm=0;
+try{const p=JSON.parse(localStorage.getItem('wg5-staff')||'{}');if(STAFF[p.st])staff.st=p.st;for(const k of['buy','show'])if(typeof p[k]==='boolean')staff[k]=p[k]}catch(e){}
+function staffFor(rec,s){
+  const sv=state,r0=REC;
+  try{state=JSON.parse(turn0);state.log=[];state.ev={B:[],R:[]};state.pev=[];bump();updateSeen();const p=staffPlan(s,staff.st,rec,!staff.buy);p.op=state.op;return p}
+  finally{state=sv;REC=r0;bump();updateSeen()}
+}
+function staffSoon(){clearTimeout(planTm);planTm=setTimeout(()=>{if(!hum||replaying)return;plan=staffFor(REC,hum.s);drawPlan();renderCard()},40)}
+function setStaff(p){Object.assign(staff,p);try{localStorage.setItem('wg5-staff',JSON.stringify(staff))}catch(e){}renderStaff();if(hum)staffSoon();else drawPlan()}
+function renderStaff(){
+  document.querySelectorAll('#stf [data-st]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.st===staff.st));
+  $('sfN').textContent=STAFF[staff.st].n;$('sfD').textContent=STAFF[staff.st].d;$('sfB').checked=staff.buy;$('sfS').checked=staff.show;
+}
+/* 직접 명령을 더 내릴 수 있는가. 대기시킨 부대에 명령하면 대기는 풀린다 */
+function canCmd(u){
+  const o=REC[u.id];if(o&&!o.hold)return true;
+  if(cmdUsed(REC)>=CMDN){toast(`이번 턴 직접 명령 ${CMDN}개를 다 썼다. 나머지는 참모가 움직인다`);return false}
+  if(o)delete REC[u.id];return true;
+}
+/* 이 부대가 이번 턴에 더 할 수 있는 일 [글, 남았는가] */
+const hits=u=>u.fi?0:visE(u.s).filter(e=>atkKind(u,e)).length;
+function left(u){
+  const o=[];if(!U[u.k].mv)return null;
+  if(isA(u)){const n=u.ld&&(u.mt||rwShut(u)||!oilOk(u))?0:Math.max(0,mvOf(u)-u.mp);o.push([n?`이동 ${n}칸 남음`:u.mp?'이동 끝':'이동 불가',n>0])}
+  else{const n=u.mv?0:[...reach(u).D].filter(i=>i!==u.i).length;o.push([u.mv?'이동 끝':n?'이동 1번 남음':'이동 불가',n>0])}
+  if(U[u.k].atk>0||u.st){const n=hits(u);o.push([u.fi?'공격 끝':n?`공격 1번 남음 · 표적 ${n}`:'칠 표적 없음',n>0])}
+  return o;
+}
+/* 직접 명령할 만한 정도: 기동 부대가 먼저고, 다음은 지금 칠 수 있는 표적이 있는 부대. 최강 AI가 직접 명령을 쓰는 순서를 따랐다 */
+function worth(u){
+  const en=visE(u.s);let v=MAN.has(u.k)?16:0;
+  for(const e of en)if(atkKind(u,e))v=Math.max(v,4+(PRIO[pk(u.s,e)]||0));
+  const d=Math.min(12,...en.map(e=>dist(u.i,e.i)));return v-d*.3;
 }
 /* 아직 명령을 받지 않은 부대 */
 const idle=()=>hum&&REC&&!replaying?state.units.filter(u=>u.s===hum.s&&u.hp>0&&!u.cr&&U[u.k].mv&&!REC[u.id]&&!(isA(u)&&noFly(u))):[];
 function nextUnit(){
-  if(!hum||act||replaying)return;const L=idle();if(!L.length){toast('모든 부대에 명령을 내렸다');return}
+  if(!hum||replaying)return;const L=idle();if(!L.length){toast('모든 부대에 명령을 내렸다');return}
+  if(cmdUsed(REC)>=CMDN){toast(`직접 명령 ${CMDN}개를 다 썼다. 확정하면 나머지는 참모가 움직인다`);return}
   hum.vis??=new Set();let c=L.filter(u=>!hum.vis.has(u.id)&&u.id!==hum.sel);if(!c.length){hum.vis.clear();c=L.filter(u=>u.id!==hum.sel);if(!c.length)c=L}
-  const at=hum.sel&&byId(hum.sel)?byId(hum.sel).i:base(hum.s),u=c.sort((a,b)=>dist(a.i,at)-dist(b.i,at))[0];
+  const u=c.map(u=>({u,v:worth(u)})).sort((a,b)=>b.v-a.v)[0].u;
   hum.vis.add(u.id);hum.sel=u.id;hum.mode=null;renderAll();showUnit(u);
 }
 
@@ -62,19 +99,20 @@ async function runTurn(id){
   state.log.unshift(e);if(state.log.length>40)state.log.pop();
   state.ev={B:[],R:[]};state.pev=[];
   const P={};
-  for(const s of['B','R'])if(ctl[s]!=='human'){const p=AGENTS[ctl[s]].plan(s);P[s]=p.rec;e.sides[s]={c:ctl[s],assess:p.assess,plan:p.plan,items:p.items}}
+  for(const s of['B','R'])if(ctl[s]!=='human'){const k=ctl[s],p=(hasHuman()&&!LV[k]?cmdPlan(k):AGENTS[k].plan)(s);P[s]=p.rec;e.sides[s]={c:ctl[s],assess:p.assess,plan:p.plan,items:p.items,n:p.n}}
   for(const s of['B','R'])if(ctl[s]==='human'){
     const real=state,side={c:'human',items:[]};e.sides[s]=side;
     state=sandbox();state.__ps=s;REC={};let go=0;
-    if(pend){if(pend.s===s){const log=state.log;state=pend.st;state.log=log;REC=pend.rec;side.items=pend.items;go=pend.go}pend=null;snap=1}
+    if(pend){if(pend.s===s){const log=state.log;state=pend.st;state.log=log;REC=pend.rec;side.items=pend.items;go=pend.go;if(go&&pend.n!=null){side.n=pend.n;side.m=pend.m}}pend=null;snap=1}
     bump();updateSeen();
-    if(!go){await new Promise(res=>{hum={s,e:side,res,sel:null,mode:null};save();renderAll()});if(id!==runId)return;/* 새 판이 이미 시작됐다. REC는 새 판의 것이므로 건드리지 않는다 */save(1)}
-    const rec=REC;REC=null;
+    if(!go){await new Promise(res=>{hum={s,e:side,res,sel:null,mode:null};save();renderAll();staffSoon()});if(id!==runId)return;/* 새 판이 이미 시작됐다. REC는 새 판의 것이므로 건드리지 않는다 */
+      const own=side.items.length,p=staffFor(REC,s);side.n=cmdUsed(REC);side.items.push(...p.items);side.m=own;REC=p.rec;if(p.op?.[s])(state.op??={})[s]=p.op[s];save(1)}
+    const rec=REC,op=state.op?.[s];REC=null;if(op)(real.op??={})[s]=op;   // 참모의 주공 축은 다음 턴까지 이어진다
     state=real;snap=1;bump();updateSeen();P[s]=rec;
   }
   state.pev=[];skip=false;showing=true;renderAll();
   {const{log,...rest}=state;lastRep={t:state.turn,snap:JSON.stringify(rest),P:JSON.stringify(P)}}
-  for(const r of resolveGen(P)){if(id!==runId)return;e.res.push(r);for(const x of state.pev)e.res.push(x);state.pev=[];if(fxMs()){renderAll();await fx(r);if(id!==runId)return;/* 다음 단계를 돌리기 전에 확인해야 새 판을 건드리지 않는다 */}}
+  await playOut(resolveGen(P),()=>id===runId,r=>{e.res.push(r);for(const x of state.pev)e.res.push(x);state.pev=[]});
   if(id!==runId)return;
   skip=showing=false;
   endTurn();for(const x of state.pev)e.res.push(x);state.pev=[];
@@ -94,8 +132,24 @@ async function stepOnce(){
   try{await runTurn(id)}catch(err){console.error(err);if(state.log[0])state.log[0].err=`오류: ${err?.message||err}`}
   finally{if(id===runId){busy=skip=showing=false;renderAll()}}
 }
+/* 실행 결과를 차례로 보여준다. 엔진은 한 단계의 이동을 한꺼번에 끝내고 나서 결과를 하나씩 내놓으므로,
+   같은 단계의 이동은 함께 그리고 한 번만 기다린다. 안개에 가려 보이는 것이 없는 결과는 기다리지 않는다.
+   판이 바뀌면(live가 거짓) 엔진을 한 단계도 더 돌리지 않는다 */
+async function playOut(gen,live,each){
+  let tag='',open=0;
+  for(const r of gen){
+    each(r);if(!fxMs())continue;
+    const u=byId(r.u),t=r.at?'at':r.after?'af':r.act?'act':u&&isA(u)?'air':'gnd';
+    if(open&&t!==tag){await wait(fxMs());if(!live())return;open=0}
+    if(!fxMs())continue;
+    if(t!==tag||r.at)renderAll();tag=t;
+    if(!fx(r))continue;
+    if(r.at){await wait(fxMs()*.5);if(!live())return}else open=1;
+  }
+  if(open)await wait(fxMs());
+}
 async function replay(){
-  if(!lastRep||replaying||act||(busy&&!hum))return;   // 명령 연출 중에는 받지 않는다(기록이 바뀌는 중이다)
+  if(!lastRep||replaying||(busy&&!hum))return;
   const own=!busy,id=runId,real=state,rec=REC,sp=speed;
   replaying=true;if(own)busy=true;REC=null;
   document.body.classList.add('replaying');
@@ -103,7 +157,7 @@ async function replay(){
   state=JSON.parse(lastRep.snap);snap=1;state.log=real.log;state.ev={B:[],R:[]};state.pev=[];bump();updateSeen();
   skip=false;showing=true;
   toast(`턴 ${lastRep.t} 다시 보기`);renderAll();await wait(450);
-  try{for(const r of resolveGen(JSON.parse(lastRep.P))){if(id!==runId||skip)break;state.pev=[];renderAll();await fx(r);if(id!==runId)break}}
+  try{await playOut(resolveGen(JSON.parse(lastRep.P)),()=>id===runId&&!skip,()=>{state.pev=[]})}
   catch(err){console.error(err)}
   finally{
     speed=sp;replaying=false;if(id===runId)REC=rec;/* 그사이 새 판을 시작했으면 REC는 새 판의 것이다 */skip=showing=false;document.body.classList.remove('replaying');
@@ -116,37 +170,37 @@ function finish(){
   saveHist();renderHist();
 }
 function reset(seed,map=state.map,sv=null){
-  runId++;running=false;busy=false;skip=showing=false;insp=null;lastRep=null;undo=[];turn0='';pend=sv?sv.plan:null;act=0;
+  runId++;running=false;busy=false;skip=showing=false;insp=null;lastRep=null;undo=[];turn0='';pend=sv?sv.plan:null;
   if(hum){const h=hum;hum=null;h.res()}
   if(sv){state=sv.st;state.log=sv.log;bump();updateSeen()}else{state=newGame(seed,map);updateSeen();initEco()}
   scars=[];VW.k=1;
-  for(const k of['lu','ln','lf','toasts'])$(k).innerHTML='';$('news').hidden=true;
+  for(const k of['lu','ln','lf','lp','lq','toasts'])$(k).innerHTML='';$('news').hidden=true;
   drawTerrain();applyV();renderAll();focusOwn();
   if(hasHuman())loop();
 }
 
 /* ---------- human ---------- */
-async function doAct(r){hum.e.items.push(r);act=1;renderAll();await fx(r);act=0;renderAll()}
-const onHex=i=>hum&&!act?order(()=>hexAct(i)):hexAct(i);
-async function hexAct(i){
+/* 연출이 끝나기를 기다리지 않는다. 기다리는 동안 다음 부대를 못 누르면 멈춘 것처럼 느껴진다 */
+function doAct(r){hum.e.items.push(r);renderAll();fx(r)}
+const onHex=i=>hum?order(()=>hexAct(i)):hexAct(i);
+function hexAct(i){
   if(!hum){const us=state.units.filter(x=>x.hp>0&&!x.cr&&x.i===i&&(!viewSide()||x.s===viewSide()||sees(viewSide(),x)&&idd(viewSide(),x)));if(us.length){const ix=us.findIndex(x=>x.id===insp);insp=us[(ix+1)%us.length].id}else insp=null;renderAll();return}
-  if(act)return;
   const s=hum.s,su=hum.sel&&byId(hum.sel);
-  if(hum.mode&&su&&su.hp>0){const ty=hum.mode;hum.mode=null;if(engOpts(su,ty).includes(i)&&engCan(su)){const r=engDo(su,ty,i);await doAct({u:su.id,k:su.k,act:r.txt,err:r.err,why:''})}else renderAll();return}
+  if(hum.mode&&su&&su.hp>0){const ty=hum.mode;hum.mode=null;if(engOpts(su,ty).includes(i)&&engCan(su)){if(!canCmd(su)){renderAll();return}const r=engDo(su,ty,i);doAct({u:su.id,k:su.k,act:r.txt,err:r.err,why:''})}else renderAll();return}
   if(su&&su.hp>0){
     const es=state.units.filter(e=>e.hp>0&&e.s!==s&&e.i===i&&sees(s,e)).sort((a,b)=>(isF(su)||su.k==='sam'||su.k==='shd')?air(b)-air(a):air(a)-air(b));
-    for(const e of es){const k=atkKind(su,e);if(k){await doAct({u:su.id,k:su.k,at:{t:tid(s,e),...fight(su,e,k)},why:''});return}}
+    for(const e of es){const k=atkKind(su,e);if(k){if(!canCmd(su))return;doAct({u:su.id,k:su.k,at:{t:tid(s,e),...fight(su,e,k)},why:''});return}}
     if(es.length&&!state.units.some(x=>x.hp>0&&!x.cr&&x.s===s&&x.i===i)){toast(`${su.id}: ${whyNot(su,es[0])}`,'');return}
   }
   const mine=state.units.filter(x=>x.hp>0&&!x.cr&&x.s===s&&x.i===i);
   if(mine.length&&!(su&&su.hp>0&&!isA(su)&&!su.mv&&reach(su).D.has(i)&&!mine.some(isFac)&&false)){const ix=mine.findIndex(x=>x.id===hum.sel);hum.sel=mine[(ix+1)%mine.length].id;hum.mode=null;renderAll();return}
   if(!su||su.hp<=0)return;
-  if(isA(su)){const rem=mvOf(su)-su.mp;if(rem>0&&dist(su.i,i)<=rem){const m=moveA(su,i);if(m.blk){toast(`${su.id}: ${m.note}`);return}await doAct({u:su.id,k:su.k,mv:`${lab(m.from)}→${lab(m.to)}`,shots:m.shots,note:m.note,why:''})}return}
+  if(isA(su)){const rem=mvOf(su)-su.mp;if(rem>0&&dist(su.i,i)<=rem){if(!canCmd(su))return;const m=moveA(su,i);if(m.blk){toast(`${su.id}: ${m.note}`);return}doAct({u:su.id,k:su.k,mv:`${lab(m.from)}→${lab(m.to)}`,shots:m.shots,note:m.note,why:''})}return}
   if(!U[su.k].mv){toast(`${su.id} ${U[su.k].n}: 고정 시설이라 옮길 수 없다`);return}
-  if(!su.mv){const R=reach(su);if(R.noOil){toast(`${su.id}: 유류 부족, 이동 불가`);return}if(R.D.has(i)){const m=moveG(su,i,R);await doAct({u:su.id,k:su.k,mv:`${lab(m.from)}→${lab(m.to)}`,note:[m.note,m.cap].filter(Boolean).join(', '),why:''})}}
+  if(!su.mv){const R=reach(su);if(R.noOil){toast(`${su.id}: 유류 부족, 이동 불가`);return}if(R.D.has(i)){if(!canCmd(su))return;const m=moveG(su,i,R);doAct({u:su.id,k:su.k,mv:`${lab(m.from)}→${lab(m.to)}`,note:[m.note,m.cap].filter(Boolean).join(', '),why:''})}}
 }
-function endHuman(){if(!hum||act)return;const h=hum;hum=null;closeProd();h.res()}
-function humBuy(k){if(!hum||act)return;order(()=>{const r=buy(hum.s,k);hum.e.items.push({u:'생산',k:null,act:r.txt,err:r.err,why:''});if(r.err)toast(r.err);renderAll();renderProd()})}
+function endHuman(){if(!hum)return;const h=hum;hum=null;closeProd();h.res()}
+function humBuy(k){if(!hum)return;order(()=>{const r=buy(hum.s,k);hum.e.items.push({u:'생산',k:null,act:r.txt,err:r.err,why:''});if(r.err)toast(r.err);renderAll();renderProd()})}
 
 /* ---------- drawing ----------
    화면 좌표는 view3d.js가 만든다. PX·PY는 칸 중심, PS는 원근 배율, hexD·ringD는 지형을 따라가는 윤곽선 */
@@ -205,6 +259,19 @@ function viewSide(){
 /* 마지막 목격 위치(old)와 정체 미확인 신호. 확실하지 않은 적은 모형 대신 기호로 둔다 */
 const ghostMk=(k,s,t,old)=>`<g class="gho${old?' old':''}"><ellipse class="msh" cx="5" cy="4" rx="20" ry="11"/><g transform="translate(0,-9)"><g fill="${TC[s][0]}" fill-opacity="${old?.36:.72}" stroke="#fff" stroke-width="1.6" stroke-dasharray="4 3">${U[k].d==='a'?'<circle r="17"/>':FRAME[ROLEK[k]]||FRAME.M}</g><g class="${U[k].d==='a'?'air':'ic'}" style="--dk:${TC[s][1]}" fill="${U[k].d==='a'?'#fff':roleC(k)}" stroke="${roleC(k)}" opacity=".85"${U[k].d==='a'?' transform="scale(-.7,.7)"':''}>${AIRS[k]||ICON[k]||''}</g><g transform="translate(18,-13)"><circle r="7" fill="#14180f" stroke="#fff" stroke-width="1.2"/><text class="qm" y="4">?</text></g></g><text class="uid" y="23">${esc(t)}</text></g>`;
 const place=(x,y,p,html)=>`<g transform="translate(${f1(x)},${f1(y)}) scale(${p.toFixed(3)})">${html}</g>`;
+/* 참모 계획: 옅은 점선은 이동, 붉은 점선은 공격. 직접 명령한 부대는 금색 고리 */
+function drawPlan(){
+  let h='',q='';const L=(a,b,c)=>`<path class="${c}" d="M${f1(PX(a))} ${f1(PY(a))}L${f1(PX(b))} ${f1(PY(b))}"/>`;
+  if(hum&&REC&&!replaying){
+    if(staff.show&&plan)for(const[id,o]of Object.entries(plan.rec)){
+      const u=id!=='$buy'&&!REC[id]&&byId(id);if(!u||u.hp<=0)continue;let at=u.i;
+      if(o.mv!=null&&o.mv!==u.i){h+=L(u.i,o.mv,'pm '+u.s)+`<circle class="pe ${u.s}" cx="${f1(PX(o.mv))}" cy="${f1(PY(o.mv))}" r="${f1(4*PS(o.mv))}"/>`;at=o.mv}
+      if(o.at){const e=byId(o.at.e)||state.units.find(x=>x.sig===o.at.e);if(e&&sees(u.s,e))h+=L(at,e.i,'pa')}}
+    for(const id in REC){const u=id!=='$buy'&&byId(id);if(!u||u.hp<=0||u.cr)continue;const hd=REC[id].hold,go=!hd&&hits(u);
+      h+=`<path class="${hd?'ph':'pd'}" d="${hexD(u.i,S-4)}"/>`;q+=`<text class="pt${go?' go':''}" x="${f1(PX(u.i))}" y="${f1(PY(u.i,isA(u)&&!u.ld?ALT:0)-24*PS(u.i))}">${hd?'대기':go?'공격 가능':'명령함'}</text>`}
+  }
+  $('lp').innerHTML=h;$('lq').innerHTML=q;
+}
 function drawOverlay(){
   const vs=viewSide(),v=vs&&vision(vs);let h='';
   if(lyKz&&mode!=='menu'){const Ls=(vs?[vs]:['B','R']).map(s=>vs?kzSeen(s):kzTrue(s)),G={};for(let i=0;i<N;i++){const l=Math.max(...Ls.map(L=>L[i]));if(l>=.25){const o=Math.min(.7,.15+l*.25).toFixed(1);G[o]=(G[o]||'')+hexD(i,S-1)}}for(const o in G)h+=`<path class="kz" d="${G[o]}" fill-opacity="${o}"/>`}
@@ -316,12 +383,11 @@ function drawUnits(){
 }
 const unlab=t=>{if(!t||t.length<4)return null;const c=+t.slice(0,2)-1,w=+t.slice(2,4)-1;return c>=0&&c<W&&w>=0&&w<H?w*W+c:null};
 const HEAVY=new Set(['msl','cm','rkt','strike','fire','ngf','kami','torp','ssm']);
+/* 결과 하나를 그린다. 화면에 보이는 것이 있었으면 참 */
 function fx(r){
-  if(!r||r.pol||r.u==='생산')return Promise.resolve();
-  const ms=fxMs();
-  if(!ms)return Promise.resolve();
-  const vs=viewSide(),L=$('lf');
-  const add=html=>{const g=document.createElementNS(NS,'g');g.innerHTML=html;L.appendChild(g);setTimeout(()=>g.remove(),1450)};
+  if(!r||r.pol||r.u==='생산'||!fxMs())return false;
+  const vs=viewSide(),L=$('lf');let seen=false;
+  const add=html=>{seen=true;const g=document.createElementNS(NS,'g');g.innerHTML=html;L.appendChild(g);setTimeout(()=>g.remove(),1450)};
   const ln=(x1,y1,x2,y2,s,cl='')=>{ // 직사는 예광탄, 미사일은 휘어진 궤적과 탄두
     const col=s==='B'?'#9cc2ff':'#ffb0a6';if(!cl)return`<line class="shot" x1="${f1(x1)}" y1="${f1(y1)}" x2="${f1(x2)}" y2="${f1(y2)}" stroke="${col}"/><circle class="muz" cx="${f1(x1)}" cy="${f1(y1)}" r="6"/>`;
     const d=Math.hypot(x2-x1,y2-y1),mx=(x1+x2)/2,my=(y1+y2)/2-Math.min(210,26+d*.42),p=`M${f1(x1)} ${f1(y1)}Q${f1(mx)} ${f1(my)} ${f1(x2)} ${f1(y2)}`;
@@ -348,7 +414,10 @@ function fx(r){
       if(r.at.r&&show)add(pop(PX(a.i),ay-4,`-${r.at.r}`));
     }
   }
-  return wait(ms);
+  /* 계획대로 못 움직인 까닭을 그 자리에 띄운다 */
+  const why=/지뢰/.test(r.note||'')?'지뢰':/조우/.test(r.note||'')?'조우':/접촉/.test(r.note||'')?'적 접촉 · 정지':'';
+  if(why){const u=byId(r.u);if(u&&(!vs||u.s===vs||u.hp>0&&sees(vs,u)&&idd(vs,u)))add(pop(PX(u.i),PY(u.i)-30,why,'nt'))}
+  return seen;
 }
 
 /* ---------- 소리: 파일 없이 잡음·저음으로 합성 ---------- */
@@ -464,12 +533,12 @@ function planHtml(r){
   return`<li>${t}</li>`;
 }
 function renderLog(){
-  if(!state.log.length){$('log').innerHTML=`<p class="mut">${hum?'부대를 눌러 명령한다. 다 정했으면 명령 확정(Enter).':'재생을 누르면 양 진영이 같은 상황을 보고 동시에 명령하고, 이동 → 작업 → 생산 → 사격 순서로 함께 실행한다.'}</p>`;return}
+  if(!state.log.length){$('log').innerHTML=`<p class="mut">${hum?'중요한 부대만 직접 명령한다. 나머지는 참모가 움직인다. 다 정했으면 명령 확정(Enter).':'재생을 누르면 양 진영이 같은 상황을 보고 동시에 명령하고, 이동 → 작업 → 생산 → 사격 순서로 함께 실행한다.'}</p>`;return}
   const vs=viewSide();
   $('log').innerHTML=state.log.slice(0,12).map((e,k)=>{
     if(!e.sides)return'';
     const done=e.res.length||k>0;
-    const sd=['B','R'].map(s=>{const d=e.sides[s];if(!d)return'';const hide=vs&&vs!==s&&!done;return`<details class="ps ${s}"${k===0&&!done&&!hide?' open':''}><summary><i class="d"></i>${SN[s]} 명령 · ${esc(AN(d.c))} · ${d.items.length}건</summary>${d.assess&&!hide?`<p class="as">${esc(d.assess)}</p>`:''}${d.plan&&!hide?`<p class="pl">의도: ${esc(d.plan)}</p>`:''}${hide?'<p class="pl">결과 공개 전까지 비공개</p>':`<ol>${d.items.map(planHtml).join('')}</ol>`}</details>`}).join('');
+    const sd=['B','R'].map(s=>{const d=e.sides[s];if(!d)return'';const hide=vs&&vs!==s&&!done;return`<details class="ps ${s}"${k===0&&!done&&!hide?' open':''}><summary><i class="d"></i>${SN[s]} 명령 · ${esc(AN(d.c))} · ${d.n!=null?`직접 ${d.n} · 참모 ${Math.max(0,d.items.filter(x=>x.u!=='생산'&&(x.mv||x.at||x.act||x.em)).length-(d.m??d.n))}`:`${d.items.length}건`}</summary>${d.assess&&!hide?`<p class="as">${esc(d.assess)}</p>`:''}${d.plan&&!hide?`<p class="pl">의도: ${esc(d.plan)}</p>`:''}${hide?'<p class="pl">결과 공개 전까지 비공개</p>':`<ol>${d.items.map(planHtml).join('')}</ol>`}</details>`}).join('');
     const res=e.res.filter(r=>!vs||!r.s||r.s===vs||r.at||r.pol&&TOK.test(r.pol));
     return`<article class="le"><header>턴 ${e.t} · ${e.res.length?'동시 실행 결과':hum?'명령 입력 중':'판단 중'}</header>${sd}${e.err?`<p class="er">${esc(e.err)}</p>`:''}${res.length?`<details class="ps"${k===0?' open':''}><summary>결과 ${res.length}건</summary><ol class="rs">${res.map(itemHtml).join('')}</ol></details>`:''}</article>`;
   }).join('');
@@ -501,7 +570,7 @@ function renderHud(){
   const vs=viewSide();
   $('turnTag').textContent=state.over?'종료':`턴 ${state.turn}/${MAXT}`;
   $('wxTag').innerHTML=mode==='menu'?'':`<b class="${wxKey()}">${wxName()}</b> <small>다음 ${wxName(1)}</small>`;$('wx').className=mode==='menu'?'':wxKey()+' '+MAPS[state.map].look;
-  const ph=$('phase');ph.textContent=replaying?'다시 보기':state.over?(state.over.w==='D'?'무승부':SN[state.over.w]+' 승리'):hum?`${SN[hum.s]} 명령 입력`:busy?'동시 실행 중':mode==='watch'?(running?'관전 중':'일시정지'):'대기';
+  const ph=$('phase');ph.textContent=replaying?'다시 보기':state.over?(state.over.w==='D'?'무승부':SN[state.over.w]+' 승리'):hum?`직접 명령 ${CMDN-cmdUsed(REC)>0?`${CMDN-cmdUsed(REC)}개 남음`:'다 씀'}`:busy?'동시 실행 중':mode==='watch'?(running?'관전 중':'일시정지'):'대기';
   ph.classList.toggle('live',!!hum);
   {const b=share('B')*100,r=share('R')*100,H=$('hold'),dm=state.dom||{B:0,R:0},s=dm.B?'B':dm.R?'R':null;
     H.style.setProperty('--h',VIC.hold*100+'%');[...H.children].forEach((e,k)=>e.style.width=[b,100-b-r,r][k]+'%');H.hidden=mode==='menu';
@@ -509,8 +578,8 @@ function renderHud(){
     $('holdT').innerHTML=`거점 <b>${Math.round(b)}%</b> : <b>${Math.round(r)}%</b> · ${VIC.hold*100}%를 ${VIC.turns}턴 연속 지키면 승리`;
     $('domT').hidden=!s||mode==='menu'||!!state.over;if(s){$('domT').textContent=`${SN[s]} 장악 ${dm[s]}/${VIC.turns}`;$('domT').className='phase dom '+s}}
   $('res').classList.toggle('two',mode!=='menu'&&!vs);$('res').innerHTML=mode==='menu'?'':vs?chips(vs):chips('B',1)+'<i class="brk"></i>'+chips('R',1);
-  $('endt').hidden=!hum;$('prodBtn').hidden=!hum;
-  $('ord').hidden=!hum||replaying;if(hum){const n=idle().length;$('undo').disabled=!undo.length&&!hum.lock;$('undo').classList.toggle('lock',!undo.length&&!!hum.lock);$('undoN').textContent=undo.length||'';$('next').disabled=!n;$('nextN').textContent=n}
+  $('endt').hidden=!hum;$('prodBtn').hidden=!hum;$('stf').hidden=!hum||replaying;if(hum&&REC)$('endN').textContent=`${cmdUsed(REC)}/${CMDN}`;
+  $('ord').hidden=!hum||replaying;if(hum&&!replaying){const n=idle().length;$('undo').disabled=!undo.length&&!hum.lock;$('undo').classList.toggle('lock',!undo.length&&!!hum.lock);$('undoN').textContent=undo.length||'';$('next').disabled=!n||cmdUsed(REC)>=CMDN}
   $('spec').hidden=mode!=='watch';$('spd').hidden=mode==='menu'||replaying||mode!=='watch'&&!showing;$('skip').hidden=!showing||mode==='menu'||speed==='max'&&!replaying;
   $('go').textContent=running?'일시정지':'재생';$('go').disabled=!!state.over;
   $('step').disabled=busy||!!state.over;
@@ -521,9 +590,9 @@ const renderCtl=renderHud;
 /* 이번 턴에 닿는 가장 가까운 아군 항구 */
 function homePort(u){if(cityAt(u.i)?.port)return-1;const D=reach(u).D;return state.cities.filter(c=>c.port&&c.o===u.s&&D.has(c.i)).map(c=>c.i).sort((a,b)=>dist(a,u.i)-dist(b,u.i))[0]??-1}
 function ucardHtml(u){
-  const vs=viewSide(),own=!vs||u.s===vs,st=[];const w=x=>`<span class="w">${x}</span>`;
+  const vs=viewSide(),own=!vs||u.s===vs,st=[],todo=hum&&u.s===hum.s?left(u):null;const w=x=>`<span class="w">${x}</span>`;
   if(isA(u))st.push(u.ld?(u.mt===1?'정비 대기':u.mt===2?'재무장 중':'착륙'):`공중 · 연료 ${u.fu}/${fuelMax(u)}`);
-  if(isA(u))st.push(`이동 ${Math.max(0,mvOf(u)-u.mp)}`);
+  if(isA(u)&&!todo)st.push(`이동 ${Math.max(0,mvOf(u)-u.mp)}`);
   if(OIL[u.k])st.push(`유류 ${OIL[u.k]}/${isA(u)?'출격':'이동'}`);
   if(u.mz)for(const t in u.mz)st.push(`${MU[t].n} ${u.mz[t]}/${MAG[u.k][t]}`);
   if(isF(u))st.push(loTxt(u.st));if(u.nl)st.push('다음 '+loTxt(u.nl));
@@ -534,7 +603,13 @@ function ucardHtml(u){
   if(u.car)st.push(`탑재 ${u.car}`);if(u.k==='site')st.push(`${U[u.bt].n} ${u.bl}턴 남음`);
   if(isFac(u)){st.push(grid(u.s,u.i)?'송전 연결':'송전 끊김');if(PF.G&&LINES[u.k])st.push(`생산 라인 ${LINES[u.k]} · 대기 ${state.q[u.s].filter(q=>q.f===u.id).length}`);if(PWD[u.k])st.push(`전력 ${PWD[u.k]}`)}
   const warn=[];if(!isA(u)&&!isN(u)&&!isFac(u)&&!inCmd(u))warn.push('지휘 이탈');if(!isA(u)&&!isN(u)&&!isFac(u)&&!inSup(u))warn.push('보급 끊김');if(jammed(u))warn.push('재밍당함');if(u.rv&&!u.em)warn.push('위치 노출');if(OIL[u.k]&&!oilOk(u))warn.push('유류 부족');
-  let ab='';
+  let ab='',sp='';
+  if(hum&&own&&u.s===hum.s&&u.hp>0&&U[u.k].mv&&!u.cr){
+    const o=REC?.[u.id];
+    if(!o||o.hold)ab+=`<button data-c="hold"${o?' class="on"':''} title="참모가 이 부대를 움직이지 않는다. 직접 명령 수에 들어가지 않는다">대기</button>`;
+    const it=!o&&plan?.items.find(x=>x.u===u.id);
+    sp=o?.hold?'참모가 움직이지 않는다.':o?'직접 명령함.':it?`참모 계획: ${[it.mv&&`${it.mv} 이동`,it.at&&`${esc(it.at.t)} ${KIND[it.at.kind]||'공격'}`,it.act&&esc(it.act),it.em].filter(Boolean).join(' · ')||'제자리'}`:'';
+  }
   if(hum&&own&&u.s===hum.s&&u.hp>0){
     if(EMIT.has(u.k))ab+=`<button data-c="em">${u.em?(u.k==='jam'?'재밍 끄기':'방사 끄기'):(u.k==='jam'?'재밍 켜기':'방사 켜기')}</button>`;
     if(canNi(u)||u.ni&&!u.mv)ab+=`<button data-c="ni"${u.ni?' class="on"':''} title="이동력 절반, 드론 피격 위험 35%로 감소, 근접 공격 ×0.8">야간 이동</button>`;
@@ -544,10 +619,10 @@ function ucardHtml(u){
     if(isF(u)&&u.ld&&(u.mt||!u.mv))ab+=Object.keys(loOf(u)).map(k=>`<button data-l="${k}" title="${loTxt(loOf(u)[k])}"${u.nl&&u.nl.join()===loOf(u)[k].join()?' class="on"':''}>${LON[k]}</button>`).join('');
     if(engCan(u))ab+=Object.keys(ENGA).filter(ty=>engOpts(u,ty).length).map(ty=>`<button data-a="${ty}"${hum.mode===ty?' class="on"':''}>${ENGA[ty]}${BUILD[ty]?` ${BUILD[ty].c}`:ty==='fort'?` ${FORT_C}`:ty==='has'?` ${HAS_C}`:''}</button>`).join('');
   }
-  const hint=hum&&u.s===hum.s?(hum.mode?`노란 칸을 눌러 ${ENGA[hum.mode]}`:!U[u.k].mv?`고정 시설: 옮길 수 없다.${u.k==='site'?'':' 공병이 복구한다.'}`:'흰 칸은 이동, 빨간 원은 공격 가능. 같은 칸을 다시 누르면 다른 부대.'):'';
+  const hint=hum&&u.s===hum.s?(hum.mode?`노란 칸을 눌러 ${ENGA[hum.mode]}`:!U[u.k].mv?`고정 시설: 옮길 수 없다.${u.k==='site'?'':' 공병이 복구한다.'}`:'흰 칸 이동 · 빨간 원 공격 · 같은 칸을 다시 누르면 다른 부대'):'';
   const mates=state.units.filter(x=>x.hp>0&&!x.cr&&x.i===u.i&&(!vs||x.s===vs||sees(vs,x)&&idd(vs,x))&&(!hum||x.s===hum.s));
   const stk=mates.length>1?`<div class="stk">${mates.map(x=>`<button data-s="${x.id}" class="${x===u?'on':''}${x.ld&&x.mt?' mt':''}" title="${x.id} ${U[x.k].n} ${x.hp}/${U[x.k].hp}${x.ld?x.mt?' · 정비 중':' · 출격 가능':''}">${iconSvg(x.k,x.s,32)}<em>${SHORT[x.k]||U[x.k].n}</em></button>`).join('')}</div>`:'';
-  return stk+`<img class="cm" src="${modelImg(u.k,u.s).u}" alt=""><button class="cx" data-x aria-label="선택 해제">✕</button><h4>${iconSvg(u.k,u.s,30)}${u.id} ${U[u.k].n}<small>${lab(u.i)} ${T[state.m[u.i]].n} · 공 ${U[u.k].atk} 방 ${U[u.k].def}</small></h4><div class="hpb"><i style="width:${u.hp/U[u.k].hp*100}%;background:${u.hp/U[u.k].hp<.35?'var(--bad)':u.hp/U[u.k].hp<.7?'#e9b04f':'var(--ok)'}"></i></div><div class="st"><span>HP ${u.hp}/${U[u.k].hp}</span>${st.map(x=>`<span>${x}</span>`).join('')}${warn.map(w).join('')}</div>${ab?`<div class="ab">${ab}</div>`:''}${hint?`<p>${hint}</p>`:''}`;
+  return stk+`<img class="cm" src="${modelImg(u.k,u.s).u}" alt=""><button class="cx" data-x aria-label="선택 해제">✕</button><h4>${iconSvg(u.k,u.s,30)}${u.id} ${U[u.k].n}<small>${lab(u.i)} ${T[state.m[u.i]].n} · 공 ${U[u.k].atk} 방 ${U[u.k].def}</small></h4><div class="hpb"><i style="width:${u.hp/U[u.k].hp*100}%;background:${u.hp/U[u.k].hp<.35?'var(--bad)':u.hp/U[u.k].hp<.7?'#e9b04f':'var(--ok)'}"></i></div>${todo?`<div class="todo">${todo.map(([t,on])=>`<span class="${on?'on':''}">${t}</span>`).join('')}</div>`:''}<div class="st"><span>HP ${u.hp}/${U[u.k].hp}</span>${st.map(x=>`<span>${x}</span>`).join('')}${warn.map(w).join('')}</div>${ab?`<div class="ab">${ab}</div>`:''}${sp?`<p class="sp">${sp}</p>`:''}${hint?`<p>${hint}</p>`:''}`;
 }
 function renderCard(){
   const id=hum?hum.sel:insp,u=id&&byId(id),el=$('ucard');
@@ -620,7 +695,7 @@ function renderAll(){
   if(hum&&!replaying)state.over=null;   // 명령 입력 중의 점령·격파는 예상일 뿐이다. 승패는 동시 실행 뒤에 정한다
   if(state.mapv!==drawnV)drawTerrain();
   $('map').classList.toggle('symm',!lyMdl);$('map').classList.toggle('nolbl',!lyLbl);$('map').classList.toggle('norng',!lyRng);
-  drawTerritory();drawScars();drawOverlay();drawUnits();renderHud();renderScore();renderCard();
+  if(!hum)plan=null;drawTerritory();drawScars();drawOverlay();drawPlan();drawUnits();renderHud();renderScore();renderCard();
   const tab=document.querySelector('.tabs button.on')?.dataset.tab;
   if(tab==='ops')renderLog();else if(tab==='eco')renderEco();else if(tab==='units')renderRoster();
   renderBanner();
@@ -654,6 +729,7 @@ function renderRules(){
   $('rulesBody').innerHTML=`<h3>진행</h3><ul>
 <li>축척: 헥스 1칸 ≈ 10km, 맵 약 250×220km, 1턴 ≈ 2일(25턴 ≈ 7주). 사거리·속도는 실제 무기 기준이다(부대표 참고). 7주 안에 전투기·함정을 새로 만들 수는 없으므로, 구매는 예비 전력 재가동·전시 인도로 본다. 함정 5턴, 스텔스기·요격 포대·조기경보기·폭격기 4턴.</li>
 <li>${MAXT}턴. 매 턴 양 진영이 같은 상황을 보고 동시에 명령한다. 서로의 명령은 모른다.</li>
+<li>직접 명령: 사람이 하는 판에서는 양쪽 모두 한 턴에 부대 ${CMDN}개만 직접 명령한다. 나머지는 고른 방침(공격·균형·수비)에 따라 참모가 움직인다. 생산과 "대기"는 세지 않는다. 상대 AI도 같은 제한을 받는다.</li>
 <li>실행 순서: 방사·무장 설정 → 항공 이동 → 지상·해상 이동 → 작업 → 생산 주문 → 사격 → 항공 귀환.</li>
 <li>이동은 양쪽이 한 칸씩 동시에 움직인다. 적 부대가 있는 칸이나 적이 같은 순간 들어오려는 칸에 닿으면 둘 다 멈추고 조우전을 치른다(양측 동시 피해 70%). 선공·후공 이점이 없다.</li>
 <li>사격도 동시다. 각 부대는 사격 단계 시작 때의 전력으로 쏘고, 같은 단계에서 격파돼도 계획한 사격은 한다. 표적이 움직였거나 격파됐으면 다른 표적을 찾는다.</li>
@@ -700,9 +776,9 @@ function renderRules(){
 
 /* ---------- menu ---------- */
 /* 난이도는 AI 이름을 몰라도 고를 수 있게 한 묶음이다. 벤치마크 목록에는 넣지 않는다 */
-const LV={lvE:['쉬움','명령 일부를 놓치고 생산도 느리다. 규칙을 익힐 때.'],lvM:['보통','수비 위주로 움직이고 빈틈을 노린다.'],lvH:['어려움','가장 강한 AI. 기반시설과 미사일 포대부터 노린다.']};
+const LV={lvE:['쉬움','직접 명령 없이 참모에게만 맡기고, 가끔 명령을 놓친다. 규칙을 익힐 때.'],lvM:['보통','방공망부터 치고 한 축에 힘을 모은다.'],lvH:['어려움','가장 강한 AI. 기반시설과 미사일 포대부터 노린다.']};
 let mLv='lvM',mMe='B',newArm=0;
-Object.assign(AGENTS,{lvE:{n:'쉬움',plan:planEasy('ruleD',.5)},lvM:{n:'보통',plan:s=>AGENTS.ruleD.plan(s)},lvH:{n:'어려움',plan:s=>AGENTS.tP.plan(s)}});
+Object.assign(AGENTS,{lvE:{n:'쉬움',plan:planEasy(s=>staffPlan(s,'M'),.1)},lvM:{n:'보통',plan:cmdPlan('tC')},lvH:{n:'어려움',plan:cmdPlan('tP')}});
 function openMenu(){
   $('menu').hidden=false;const live=mode!=='menu'&&state&&!state.over,d=live&&mode==='play'?null:saved();
   $('mResume').hidden=!(live&&mode==='watch');
@@ -763,6 +839,7 @@ const TUT=[
   {sel:'#map',t:'부대 선택',b:'아군 부대를 하나 누른다. 보병·기갑 같은 지상군부터 시작하면 쉽다.',w:'부대를 선택하면 다음으로 넘어간다',ok:()=>hum&&hum.sel},
   {sel:'#ucard',t:'부대 카드',b:'체력·탄약·연료·방어 배수가 나온다. 아래 버튼으로 공격·사격·공병 작업(진지·지뢰·건설)을 고른다. 지도에 밝게 표시된 칸이 이동 가능 범위.'},
   {sel:'#map',t:'이동·공격',b:'표시된 칸을 누르면 이동 명령, 적을 누르면 공격 명령이 들어간다. 이 단계의 결과는 가상이다. 실제 결과는 확정 후 동시 실행에서 정해진다.',w:'명령을 하나 내리면 다음으로 넘어간다',ok:()=>hum&&hum.e.items.length>0},
+  {sel:'#stf',t:'직접 명령과 참모',b:`한 턴에 직접 명령할 수 있는 부대는 ${CMDN}개다. 나머지는 참모가 움직인다. 여기서 공격·균형·수비 방침을 고른다. 지도의 옅은 점선이 참모 계획이다. 움직이기 싫은 부대는 부대 카드에서 "대기"를 누른다. "다음 부대"는 직접 명령할 만한 부대를 골라 준다.`},
   {sel:'#prodBtn',t:'생산 (P)',b:'유닛·탄약·시설을 산다. 탄약은 종류별로 생산 시간이 1~4턴 걸린다. 유닛은 병력도 소모한다. "동원·기타" 탭에서 부분·총동원을 선포하면 병력이 빨리 늘지만 지지도와 경제가 깎인다.'},
   {sel:'aside .tabs',t:'정보 패널',b:'작전: 턴 결과 기록. 경제: 수입·유지비·탄약 재고. 부대: 전체 부대 목록. 전적: 지난 경기.'},
   {sel:'#endt',t:'명령 확정 (Enter)',b:'확정하면 양측 명령이 동시에 실행된다. 연출은 상단에서 속도를 바꾸거나 건너뛴다(S). 끝난 뒤 "↺ 다시 보기"(R)로 지난 턴을 다시 재생할 수 있다.'},
@@ -814,6 +891,7 @@ $('skip').onclick=()=>{if(showing)skip=true};
 $('replay').onclick=()=>replay();
 $('spd').onchange=ev=>{speed=ev.target.value;savePref();renderAll()};
 $('vw').onchange=ev=>{view=ev.target.value;savePref();renderAll()};
+$('stf').addEventListener('click',ev=>{const b=ev.target.closest('[data-st]');if(b)setStaff({st:b.dataset.st})});$('sfB').onchange=ev=>setStaff({buy:ev.target.checked});$('sfS').onchange=ev=>setStaff({show:ev.target.checked});
 $('undo').onclick=()=>undoLast();$('next').onclick=()=>nextUnit();
 $('endt').onclick=()=>{if(!replaying)endHuman()};
 $('prodBtn').onclick=()=>openProd();
@@ -823,7 +901,7 @@ $('prodList').addEventListener('click',ev=>{const b=ev.target.closest('[data-b]'
 $('menuBtn').onclick=()=>openMenu();
 $('sheetX').onclick=()=>sheet(0);
 $('news').onclick=()=>{$('news').hidden=true;const b=document.querySelector('aside .tabs [data-tab=ops]');if(small()?!document.body.classList.contains('sheet')||!b.classList.contains('on'):1)b.click()};
-document.addEventListener('pointerdown',ev=>{const l=$('layers');if(l.open&&!l.contains(ev.target))l.open=false});
+document.addEventListener('pointerdown',ev=>{for(const l of[$('layers'),$('stf')])if(l.open&&!l.contains(ev.target))l.open=false});
 $('rulesX').onclick=()=>{$('rules').hidden=true};
 $('b1').onclick=()=>reset(state.seed);
 $('b2').onclick=()=>reset(1+Math.floor(Math.random()*99999),state.map);
@@ -831,17 +909,19 @@ $('b3').onclick=()=>openMenu();
 $('clr').onclick=()=>{if(!clrArm){clrArm=1;$('clr').textContent='한 번 더 누르면 삭제';setTimeout(()=>{clrArm=0;$('clr').textContent='전적 지우기'},3000);return}clrArm=0;hist=[];saveHist();renderHist();$('clr').textContent='전적 지우기'};
 document.querySelector('aside .tabs').addEventListener('click',ev=>{const b=ev.target.closest('[data-tab]');if(!b)return;if(small()){const open=document.body.classList.contains('sheet');sheet(!(open&&b.classList.contains('on')))}document.querySelectorAll('aside .tabs button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.pane').forEach(p=>p.hidden=p.id!=='p-'+b.dataset.tab);if(b.dataset.tab==='hist')renderHist();renderAll()});
 $('ros').addEventListener('click',ev=>{const li=ev.target.closest('[data-u]');if(!li)return;const u=byId(li.dataset.u);if(!u||u.hp<=0)return;if(hum&&u.s===hum.s){hum.sel=u.id;hum.mode=null}else insp=u.id;renderAll();showUnit(u)});
-$('ucard').addEventListener('click',ev=>hum&&!act?order(()=>cardAct(ev)):cardAct(ev));
-async function cardAct(ev){
-  if(ev.target.closest('[data-x]')){if(act)return;if(hum){hum.sel=null;hum.mode=null}insp=null;renderAll();return}
-  {const q=ev.target.closest('[data-s]');if(q){if(act)return;if(hum){hum.sel=q.dataset.s;hum.mode=null}else insp=q.dataset.s;renderAll();return}}
-  if(!hum||act||replaying)return;const u=byId(hum.sel);if(!u)return;
+$('ucard').addEventListener('click',ev=>hum?order(()=>cardAct(ev)):cardAct(ev));
+function cardAct(ev){
+  if(ev.target.closest('[data-x]')){if(hum){hum.sel=null;hum.mode=null}insp=null;renderAll();return}
+  {const q=ev.target.closest('[data-s]');if(q){if(hum){hum.sel=q.dataset.s;hum.mode=null}else insp=q.dataset.s;renderAll();return}}
+  if(!hum||replaying)return;const u=byId(hum.sel);if(!u)return;
   const c=ev.target.closest('[data-c]'),l=ev.target.closest('[data-l]'),a=ev.target.closest('[data-a]');
+  if(c&&c.dataset.c==='hold'){if(REC[u.id]?.hold)delete REC[u.id];else if(!REC[u.id])REC[u.id]={hold:1};renderAll();return}
+  if((c||l||a&&a.dataset.a==='has')&&!canCmd(u))return;
   if(c&&c.dataset.c==='em'){const r={u:u.id,k:u.k,why:''};setEm(u,!u.em,r);hum.e.items.push(r);renderAll()}
   else if(c&&(c.dataset.c==='ni'||c.dataset.c==='dis')){const r={u:u.id,k:u.k,why:''};if(c.dataset.c==='ni')setNi(u,!u.ni,r);else setDis(u,!u.dis,r);hum.e.items.push(r);renderAll()}
-  else if(a&&a.dataset.a==='has'){const r=engDo(u,'has',u.i);await doAct({u:u.id,k:u.k,act:r.txt,err:r.err,why:''})}
-  else if(c&&c.dataset.c==='rtb'){const m=moveA(u,abase(u.s,u.i));await doAct({u:u.id,k:u.k,mv:`${lab(m.from)}→${lab(m.to)}`,shots:m.shots,note:m.note,why:'기지 귀환'})}
-  else if(c&&c.dataset.c==='port'){const h=homePort(u);if(h<0||u.mv)return;const m=moveG(u,h,reach(u));await doAct({u:u.id,k:u.k,mv:`${lab(m.from)}→${lab(m.to)}`,note:m.note,why:'입항'})}
+  else if(a&&a.dataset.a==='has'){const r=engDo(u,'has',u.i);doAct({u:u.id,k:u.k,act:r.txt,err:r.err,why:''})}
+  else if(c&&c.dataset.c==='rtb'){const m=moveA(u,abase(u.s,u.i));doAct({u:u.id,k:u.k,mv:`${lab(m.from)}→${lab(m.to)}`,shots:m.shots,note:m.note,why:'기지 귀환'})}
+  else if(c&&c.dataset.c==='port'){const h=homePort(u);if(h<0||u.mv)return;const m=moveG(u,h,reach(u));doAct({u:u.id,k:u.k,mv:`${lab(m.from)}→${lab(m.to)}`,note:m.note,why:'입항'})}
   else if(l){const r=setLoadout(u,loOf(u)[l.dataset.l]);hum.e.items.push({u:u.id,k:u.k,act:r.txt,err:r.err,why:''});renderAll()}
   else if(a){hum.mode=hum.mode===a.dataset.a?null:a.dataset.a;renderAll()}
 }
@@ -861,5 +941,5 @@ document.addEventListener('keydown',ev=>{
   else if(ev.key===' '&&mode==='watch'){ev.preventDefault();$('go').click()}
 });
 
-state=newGame(4127);updateSeen();initEco();drawTerrain();applyV();renderAll();
+state=newGame(4127);updateSeen();initEco();drawTerrain();applyV();renderAll();renderStaff();
 initMenu();

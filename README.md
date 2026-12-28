@@ -16,7 +16,7 @@
 - `python/wargame_env.py` — Python Gym 스타일 래퍼 (유닛 단위 명령)
 - `python/macro_env.py`, `python/train_reinforce.py` — 강화학습 베이스라인 (작전 태세 선택, numpy만 사용)
 - `tools/tune.js`(진화), `tools/surface.js`(반응표면), `tools/validate.js` — 규칙 AI 파라미터 탐색·검증. 탐색 범위는 `tools/space.js`
-- `tests/ai.js`, `tests/modern.js`, `tests/rules.js`(무작위 명령으로 규칙 위반 찾기), `tests/icons.js`, `tests/view.js` — 검사
+- `tests/ai.js`, `tests/modern.js`, `tests/rules.js`(무작위 명령으로 규칙 위반 찾기), `tests/staff.js`(직접 명령 제한과 참모), `tests/icons.js`, `tests/view.js` — 검사
 
 ## 실행
 
@@ -89,7 +89,9 @@ WG.step({B: orders, R: orders})      // {obs, reward, done, info}
 
 같은 240판의 끝난 방식: 정부 붕괴 42%, 거점 장악 34%, 판정승 12%, 무승부 9%, 수도 점령·전멸 3%. 평균 19.3턴.
 
-난이도: 쉬움은 `ruleD`의 명령 절반을 흘리는 AI(`planEasy`), 보통은 `ruleD`, 어려움은 `tP`. 새 시드 61000~61015, 32판씩 맞붙였을 때 보통이 쉬움에 32승, 어려움이 보통에 31승 1패.
+직접 명령 제한: 사람이 하는 판에서는 양쪽 모두 한 턴에 부대 8개(`CMDN`)만 직접 명령한다. 나머지는 방침(공격·균형·수비)에 따라 참모(`staffPlan`)가 움직인다. 상대 AI는 `cmdPlan`이 자기 계획 가운데 참모와 다른 명령만 중요한 순서로 8개 고른다. AI끼리의 관전·벤치마크에는 제한이 없다.
+
+난이도: 쉬움은 직접 명령 없이 참모 계획의 10%를 흘리는 AI(`planEasy`), 보통은 `tC`, 어려움은 `tP`에 직접 명령 8개. 새 시드로 맞붙인 결과는 보통이 쉬움에 36승 3무 1패(40판), 어려움이 보통에 24승 2무 2패(28판). 사람이 아무 명령도 안 하고 참모(균형)에게만 맡기면 쉬움에 12승 8무 4패(24판), 보통에 5승 1무 18패(24판), 어려움에 1승 15패(16판).
 
 - `greedy`, `random`: 하한선 기준.
 

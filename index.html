@@ -17,7 +17,7 @@
 </header>
 <div class="acts" id="acts">
   <button id="prodBtn" class="hb" hidden>생산 <kbd>P</kbd></button>
-  <button id="endt" class="pri" hidden>명령 확정 <kbd>Enter</kbd></button>
+  <button id="endt" class="pri" hidden>명령 확정 <b id="endN"></b> <kbd>Enter</kbd></button>
   <button id="skip" class="pri" hidden>건너뛰기 <kbd>S</kbd></button>
   <span id="spec" class="spec">
     <button id="go" class="pri">재생</button>
@@ -37,7 +37,7 @@
         <pattern id="hR" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><rect width="2.2" height="7" fill="#e5493c" fill-opacity=".38"/></pattern>
         <pattern id="kzP" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="9" height="9" fill="#ff8a1f" fill-opacity=".28"/><rect width="1.8" height="9" fill="#ff7a00" fill-opacity=".95"/></pattern>
       </defs>
-      <image id="gnd" preserveAspectRatio="none"/><g id="ltr"></g><g id="ls"></g><g id="lt"></g><g id="lo"></g><g id="lu"></g><g id="ln"></g><g id="lf"></g>
+      <image id="gnd" preserveAspectRatio="none"/><g id="ltr"></g><g id="ls"></g><g id="lt"></g><g id="lo"></g><g id="lp"></g><g id="lu"></g><g id="lq"></g><g id="ln"></g><g id="lf"></g>
     </svg>
     <div id="wx" aria-hidden="true"></div>
     <div id="hold" role="img"><i class="B"></i><i class="N"></i><i class="R"></i></div>
@@ -50,7 +50,13 @@
       <label><input type="checkbox" id="lySnd" checked> 소리</label>
     </div></details>
     <div class="zoom"><button id="zIn" aria-label="확대">+</button><button id="zOut" aria-label="축소">−</button><button id="zFit" aria-label="전체 보기">⤢</button></div>
-    <div id="ord" hidden><button id="undo" title="마지막 명령을 되돌린다 (Z)"><i aria-hidden="true">↶</i>되돌리기<b id="undoN"></b></button><button id="next" title="아직 명령을 안 내린 부대로 간다 (N)"><i aria-hidden="true">➜</i>다음 부대<b id="nextN"></b></button></div>
+    <div id="ord" hidden><button id="undo" title="마지막 명령을 되돌린다 (Z)"><i aria-hidden="true">↶</i><span>되돌리기</span><b id="undoN"></b></button><button id="next" title="직접 명령할 만한 부대로 간다 (N)"><i aria-hidden="true">➜</i>다음 부대</button>
+      <details class="layers" id="stf"><summary>참모 <b id="sfN"></b></summary><div>
+        <div class="seg" role="group" aria-label="참모 방침"><button data-st="A">공격</button><button data-st="M">균형</button><button data-st="D">수비</button></div>
+        <p id="sfD"></p>
+        <label><input type="checkbox" id="sfB"> 남은 자금으로 생산도 맡김</label>
+        <label><input type="checkbox" id="sfS"> 계획을 지도에 표시</label>
+      </div></details></div>
     <div id="msgs"><div id="toasts" aria-live="polite"></div><button id="news" hidden aria-label="턴 결과 전체 보기"></button></div>
     <div id="ucard" hidden></div>
     <div id="tip" hidden></div>
