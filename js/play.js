@@ -15,7 +15,7 @@ const fxMs=()=>skip?0:SPD[speed];
 /* ---------- 이어하기·되돌리기 ----------
    사람이 하는 판은 턴이 시작될 때와 명령을 내릴 때마다 저장한다. 확정한 뒤에 닫으면 그 명령 그대로 실행부터 잇는다 */
 const SAVEV=1,SAVEK='wg5-save';
-let undo=[],turn0='',pend=null;
+let undo=[],turn0='',pend=null,pos0={};   // pos0: 턴 시작 때 부대 자리(이동 화살표의 출발점)
 const freeze=st=>{const{log,...r}=st;return JSON.stringify(r)};
 function save(go=0){
   if(mode!=='play'||!turn0||replaying)return;
@@ -25,22 +25,18 @@ function save(go=0){
 }
 const dropSave=()=>{turn0='';try{localStorage.removeItem(SAVEK)}catch(e){}};
 function saved(){try{const d=JSON.parse(localStorage.getItem(SAVEK)||'null');return d&&d.v===SAVEV&&d.st&&MAPS[d.map]&&['B','R'].every(s=>d.ctl[s]==='human'||AGENTS[d.ctl[s]])?d:null}catch(e){return null}}
-/* 지금까지 알아낸 적과 기뢰. 명령 뒤에 이것이 늘면 되돌릴 수 없다(공짜 정찰을 막는다) */
-function intel(s){const o=new Set();for(const e of state.units)if(e.s!==s){if(e.hp>0&&sees(s,e))o.add(e.id);if(idd(s,e))o.add('!'+e.id)}state.mines.forEach(m=>{if(m.s!==s&&m.kn[s])o.add('m'+m.i)});return o}
-/* 명령 결과로 정체를 모르던 적이 드러났는가: 숨은 적의 사격·요격은 시야에 안 잡혀도 정찰이 된다 */
-const leak=(L,k0)=>L.some(r=>(r.shots||[]).some(x=>!k0.has('!'+x.z))||r.at&&(r.at.icp?!k0.has('!'+r.at.icp):/무력화|휴대용 대공|근접 방어/.test(r.at.ex||'')));
 /* 명령 하나를 내린다. 실제로 기록이 바뀐 명령만 되돌리기 목록에 넣는다 */
 function order(fn){
   if(!hum||replaying)return;
-  const h=hum,b={st:freeze(state),rec:JSON.stringify(REC),n:h.e.items.length,sel:h.sel},k0=intel(h.s);
+  const h=hum,b={st:freeze(state),rec:JSON.stringify(REC),n:h.e.items.length,sel:h.sel};
   fn();
   if(hum!==h||JSON.stringify(REC)===b.rec)return;
-  if([...intel(h.s)].some(x=>!k0.has(x))||leak(h.e.items.slice(b.n),k0)){undo=[];h.lock=1}else{h.lock=0;undo.push(b);if(undo.length>80)undo.shift()}
+  undo.push(b);if(undo.length>80)undo.shift();
   save();renderHud();staffSoon();
 }
 function undoLast(){
   if(!hum||replaying)return;
-  if(!undo.length){toast(hum.lock?'새로 적을 발견한 명령이라 되돌릴 수 없다':'되돌릴 명령이 없다');return}
+  if(!undo.length){toast('되돌릴 명령이 없다');return}
   const b=undo.pop(),log=state.log;state=JSON.parse(b.st);state.log=log;REC=JSON.parse(b.rec);
   const gone=hum.e.items.splice(b.n);hum.mode=null;hum.sel=b.sel&&byId(b.sel)?b.sel:null;
   snap=1;bump();updateSeen();save();renderAll();staffSoon();if(!$('prod').hidden)renderProd();
@@ -72,14 +68,14 @@ const hits=u=>u.fi?0:visE(u.s).filter(e=>atkKind(u,e)).length;
 function left(u){
   const o=[];if(!U[u.k].mv)return null;
   if(isA(u)){const n=u.ld&&(u.mt||rwShut(u)||!oilOk(u))?0:Math.max(0,mvOf(u)-u.mp);o.push([n?`이동 ${n}칸 남음`:u.mp?'이동 끝':'이동 불가',n>0])}
-  else{const n=u.mv?0:[...reach(u).D].filter(i=>i!==u.i).length;o.push([u.mv?'이동 끝':n?'이동 1번 남음':'이동 불가',n>0])}
-  if(U[u.k].atk>0||u.st){const n=hits(u);o.push([u.fi?'공격 끝':n?`공격 1번 남음 · 표적 ${n}`:'칠 표적 없음',n>0])}
+  else{const n=u.mv?0:[...reach(u).D].filter(i=>i!==u.i).length;o.push([u.mv?(REC?.[u.id]?.mv!=null?'이동 명령함':'이동 끝'):n?'이동 1번 남음':'이동 불가',n>0])}
+  if(U[u.k].atk>0||u.st){const n=hits(u);o.push([u.fi?(REC?.[u.id]?.at?'공격 명령함':'공격 끝'):n?`공격 1번 남음 · 표적 ${n}`:'칠 표적 없음',n>0])}
   return o;
 }
 /* 직접 명령할 만한 정도: 기동 부대가 먼저고, 다음은 지금 칠 수 있는 표적이 있는 부대. 최강 AI가 직접 명령을 쓰는 순서를 따랐다 */
 function worth(u){
   const en=visE(u.s);let v=MAN.has(u.k)?16:0;
-  for(const e of en)if(atkKind(u,e))v=Math.max(v,4+(PRIO[pk(u.s,e)]||0));
+  for(const e of en)if(atkKind(u,e)&&!((state.aim?.[e.id]?.d||0)>=e.hp))v=Math.max(v,4+(PRIO[pk(u.s,e)]||0));
   const d=Math.min(12,...en.map(e=>dist(u.i,e.i)));return v-d*.3;
 }
 /* 아직 명령을 받지 않은 부대 */
@@ -102,7 +98,10 @@ async function runTurn(id){
   for(const s of['B','R'])if(ctl[s]!=='human'){const k=ctl[s],p=(hasHuman()&&!LV[k]?cmdPlan(k):AGENTS[k].plan)(s);P[s]=p.rec;e.sides[s]={c:ctl[s],assess:p.assess,plan:p.plan,items:p.items,n:p.n}}
   for(const s of['B','R'])if(ctl[s]==='human'){
     const real=state,side={c:'human',items:[]};e.sides[s]=side;
-    state=sandbox();state.__ps=s;REC={};let go=0;
+    pos0={};for(const u of real.units)pos0[u.id]=u.i;
+    state=orderState(s);REC={};let go=0;
+    /* 예전 방식으로 저장된 입력 중 명령은 숨은 적이 드러난 판이라 쓰지 않는다. 확정한 것은 그대로 실행한다 */
+    if(pend&&pend.s===s&&!pend.go&&!pend.st.set){pend=null;toast('게임이 갱신돼 이번 턴 명령을 비웠다. 다시 내린다')}
     if(pend){if(pend.s===s){const log=state.log;state=pend.st;state.log=log;REC=pend.rec;side.items=pend.items;go=pend.go;if(go&&pend.n!=null){side.n=pend.n;side.m=pend.m}}pend=null;snap=1}
     bump();updateSeen();
     if(!go){await new Promise(res=>{hum={s,e:side,res,sel:null,mode:null};save();renderAll();staffSoon()});if(id!==runId)return;/* 새 판이 이미 시작됐다. REC는 새 판의 것이므로 건드리지 않는다 */
@@ -180,8 +179,8 @@ function reset(seed,map=state.map,sv=null){
 }
 
 /* ---------- human ---------- */
-/* 연출이 끝나기를 기다리지 않는다. 기다리는 동안 다음 부대를 못 누르면 멈춘 것처럼 느껴진다 */
-function doAct(r){hum.e.items.push(r);renderAll();fx(r)}
+/* 명령 중에는 화살표와 예상 피해만 그린다. 사격·폭발·격파는 확정 뒤 양쪽이 함께 실행할 때 나온다 */
+function doAct(r){hum.e.items.push(r);if(r.at)snd('ui');renderAll();if(r.mv)fx(r)}
 const onHex=i=>hum?order(()=>hexAct(i)):hexAct(i);
 function hexAct(i){
   if(!hum){const us=state.units.filter(x=>x.hp>0&&!x.cr&&x.i===i&&(!viewSide()||x.s===viewSide()||sees(viewSide(),x)&&idd(viewSide(),x)));if(us.length){const ix=us.findIndex(x=>x.id===insp);insp=us[(ix+1)%us.length].id}else insp=null;renderAll();return}
@@ -270,6 +269,11 @@ function drawPlan(){
       const u=id!=='$buy'&&!REC[id]&&byId(id);if(!u||u.hp<=0)continue;let at=u.i;
       if(o.mv!=null&&o.mv!==u.i){h+=L(u.i,o.mv,'pm '+u.s)+`<circle class="pe ${u.s}" cx="${f1(PX(o.mv))}" cy="${f1(PY(o.mv))}" r="${f1(4*PS(o.mv))}"/>`;at=o.mv}
       if(o.at){const e=byId(o.at.e)||state.units.find(x=>x.sig===o.at.e);if(e&&sees(u.s,e))h+=L(at,e.i,'pa')}}
+    /* 직접 명령: 출발한 자리 → 갈 자리, 거기서 → 표적. 항공기는 공격 뒤 돌아갈 자리까지 */
+    const tri=(a,b,c)=>{const x=PX(b),y=PY(b),t=Math.atan2(y-PY(a),x-PX(a)),p=PS(b);return`<path class="${c}" transform="translate(${f1(x)},${f1(y)}) rotate(${f1(t*57.296)}) scale(${p.toFixed(2)})" d="M-29 0L-45 -9V9Z"/>`},ar=(a,b,c)=>a===b||a==null||b==null?'':L(a,b,c)+tri(a,b,c+'h');
+    for(const id in REC){const u=id!=='$buy'&&byId(id),o=REC[id];if(!u||u.cr||o.hold)continue;const a=pos0[id]??u.i,b=o.mv??a,e=o.at&&byId(o.at.e);
+      h+=ar(a,b,'om')+(a!==b?`<circle class="oo" cx="${f1(PX(a))}" cy="${f1(PY(a))}" r="${f1(7*PS(a))}"/>`:'')+(e?ar(b,e.i,'oa'):'')+ar(b,o.after,'om')}
+    for(const t in state.aim||{}){const e=byId(t),x=state.aim[t];if(!e||e.hp<=0)continue;const kn=idd(hum.s,e)&&x.d>=e.hp;q+=`<text class="pt go" x="${f1(PX(e.i))}" y="${f1(PY(e.i,air(e)?ALT:0)-30*PS(e.i))}">${kn?'예상 격파':x.d?`예상 -${x.d}`:'공격 명령'}</text>`}
     for(const id in REC){const u=id!=='$buy'&&byId(id);if(!u||u.hp<=0||u.cr)continue;const hd=REC[id].hold,go=!hd&&hits(u);
       h+=`<path class="${hd?'ph':'pd'}" d="${hexD(u.i,S-4)}"/>`;q+=`<text class="pt${go?' go':''}" x="${f1(PX(u.i))}" y="${f1(PY(u.i,isA(u)&&!u.ld?ALT:0)-24*PS(u.i))}">${hd?'대기':go?'공격 가능':'명령함'}</text>`}
   }
@@ -545,12 +549,14 @@ function itemHtml(r){
   if(r.why)t+=`<span>${esc(r.why)}</span>`;
   return`<li>${t}</li>`;
 }
+/* 명령할 때의 예상. 실제 결과는 확정 뒤에 정해진다 */
+const aimTxt=a=>a.duel?'(공중전) ':a.p!=null?`(명중률 ${Math.round(a.p*100)}%) `:`(예상 피해 ${a.d}${a.r?`, 반격 ${a.r}`:''}) `;
 function planHtml(r){
   let t=`<b>${esc(r.u)}</b> ${r.k?U[r.k].n:''} `;
   if(r.em)t+=`[${esc(r.em)}] `;
   if(r.mv)t+=`이동 ${r.mv.split('→')[1]||r.mv} `;
   if(r.act)t+=`· ${esc(String(r.act).split(' (')[0])} `;
-  if(r.at)t+=`· ${KIND[r.at.kind]||'공격'} → ${esc(r.at.t)} `;
+  if(r.at)t+=`· ${KIND[r.at.kind]||'공격'} → ${esc(r.at.t)} ${r.at.set?aimTxt(r.at):''}`;
   if(r.after)t+=`· 이탈 ${r.after.split('→')[1]||r.after}`;
   if(!r.mv&&!r.at&&!r.em&&!r.after&&!r.act)t+='대기';
   if(r.err)t+=` <em>${esc(r.err)}</em>`;
@@ -570,10 +576,10 @@ function renderLog(){
 }
 function renderScore(){
   for(const s of['B','R']){
-    const own=alive(s).filter(u=>!isFac(u));
+    const own=alive(s).filter(u=>!isFac(u)),hd=state.set&&s!==state.__ps?state.hid:{g:0,a:0,n:0};
     $('vp'+s).textContent=state.vp[s];
     $('ct'+s).textContent=AN(ctl[s]);
-    $('st'+s).textContent=`지상 ${own.filter(isG).length} · 항공 ${own.filter(isA).length} · 해상 ${own.filter(isN).length} · 시설 ${alive(s).filter(isFac).length} · 도시 ${state.cities.filter(c=>c.o===s).length}`;
+    $('st'+s).textContent=`지상 ${own.filter(isG).length+hd.g} · 항공 ${own.filter(isA).length+hd.a} · 해상 ${own.filter(isN).length+hd.n} · 시설 ${alive(s).filter(isFac).length} · 도시 ${state.cities.filter(c=>c.o===s).length}`;
   }
   const tot=state.vp.B+state.vp.R;
   $('vbB').style.width=tot?(state.vp.B/tot*100)+'%':'50%';$('vbR').style.width=tot?(state.vp.R/tot*100)+'%':'50%';
@@ -604,7 +610,7 @@ function renderHud(){
     $('domT').hidden=!s||mode==='menu'||!!state.over;if(s){$('domT').textContent=`${SN[s]} 장악 ${dm[s]}/${VIC.turns}`;$('domT').className='phase dom '+s}}
   $('res').classList.toggle('two',mode!=='menu'&&!vs);$('res').innerHTML=mode==='menu'?'':vs?chips(vs):chips('B',1)+'<i class="brk"></i>'+chips('R',1);
   $('endt').hidden=!hum;$('prodBtn').hidden=!hum;$('stf').hidden=!hum||replaying;if(hum&&REC)$('endN').textContent=`${cmdUsed(REC)}/${CMDN}`;
-  $('ord').hidden=!hum||replaying;if(hum&&!replaying){const n=idle().length;$('undo').disabled=!undo.length&&!hum.lock;$('undo').classList.toggle('lock',!undo.length&&!!hum.lock);$('undoN').textContent=undo.length||'';$('next').disabled=!n||cmdUsed(REC)>=CMDN}
+  $('ord').hidden=!hum||replaying;if(hum&&!replaying){const n=idle().length;$('undo').disabled=!undo.length;$('undoN').textContent=undo.length||'';$('next').disabled=!n||cmdUsed(REC)>=CMDN}
   $('spec').hidden=mode!=='watch';$('spd').hidden=mode==='menu'||replaying||mode!=='watch'&&!showing;$('skip').hidden=!showing||mode==='menu'||speed==='max'&&!replaying;
   $('go').textContent=running?'일시정지':'재생';$('go').disabled=!!state.over;
   $('step').disabled=busy||!!state.over;
@@ -696,7 +702,7 @@ function renderRoster(){
   const vs=viewSide();
   const hid=u=>vs&&u.s!==vs&&u.hp>0&&!(sees(vs,u)&&idd(vs,u))&&!(state.seen[vs][u.id]&&!state.seen[vs][u.id].sig);
   const grp=[['지상',u=>isG(u)],['항공',isA],['해상',isN],['시설',isFac]];
-  $('ros').innerHTML=['B','R'].map(s=>`<div><h4 class="${s}">${SN[s]}</h4>${grp.map(([n,f])=>{const us=state.units.filter(u=>u.s===s&&f(u)&&(u.hp>0||!isFac(u)));return us.length?`<h5>${n} ${us.filter(u=>u.hp>0).length}</h5><ul>${us.filter(u=>!hid(u)).map(u=>unitLine(u,vs).replace('<li',`<li data-u="${u.id}"`)).join('')}${us.some(hid)?`<li class="un">미확인 ${us.filter(hid).length}</li>`:''}</ul>`:''}).join('')}</div>`).join('');
+  $('ros').innerHTML=['B','R'].map(s=>`<div><h4 class="${s}">${SN[s]}</h4>${grp.map(([n,f])=>{const us=state.units.filter(u=>u.s===s&&f(u)&&(u.hp>0||!isFac(u))),hc=state.set&&s!==state.__ps?state.hid[{지상:'g',항공:'a',해상:'n'}[n]]||0:0,un=us.filter(hid).length+hc;return us.length+hc?`<h5>${n} ${us.filter(u=>u.hp>0).length+hc}</h5><ul>${us.filter(u=>!hid(u)).map(u=>unitLine(u,vs).replace('<li',`<li data-u="${u.id}"`)).join('')}${un?`<li class="un">미확인 ${un}</li>`:''}</ul>`:''}).join('')}</div>`).join('');
 }
 function renderEco(){
   const vs=viewSide(),bar=(v,c)=>`<div class="ebar"><i style="width:${Math.max(0,Math.min(100,v))}%;background:${c}"></i></div>`;
@@ -735,7 +741,7 @@ function renderBanner(){
 }
 function renderAll(){
   if(!state)return;
-  if(hum&&!replaying)state.over=null;   // 명령 입력 중의 점령·격파는 예상일 뿐이다. 승패는 동시 실행 뒤에 정한다
+  if(hum&&!replaying)state.over=null;
   if(state.mapv!==drawnV)drawTerrain();
   $('map').classList.toggle('symm',!lyMdl);$('map').classList.toggle('nolbl',!lyLbl);$('map').classList.toggle('norng',!lyRng);
   if(!hum)plan=null;drawTerritory();drawScars();drawOverlay();drawPlan();drawUnits();renderHud();renderScore();renderCard();
@@ -771,7 +777,7 @@ function renderRules(){
   const rows=Object.keys(U).filter(k=>k!=='site'&&k!=='wing'&&k!=='dep').map(k=>{const u=U[k];return`<tr><td class="ricn">${iconSvg(k,'B',34)}${u.n}</td><td>${u.atk||'-'}</td><td>${u.def}</td><td>${u.mv}</td><td>${u.hp}</td><td>${COST[k]||'-'}</td><td>${PROD[k]?{P:'도시',G:'지상장비 공장',A:'항공기 공장',S:'조선소',M:'탄약 공장'}[PROD[k]]:FAC.has(k)?'공병 건설':'-'}</td><td>${MAG[k]?Object.entries(MAG[k]).map(([t,n])=>MU[t].n+' '+n).join(', '):'-'}</td><td>${OIL[k]||'-'}</td><td>${NOTE[k]||''}</td></tr>`}).join('');
   $('rulesBody').innerHTML=`<h3>진행</h3><ul>
 <li>축척: 헥스 1칸 ≈ 10km, 맵 약 250×220km, 1턴 ≈ 2일(25턴 ≈ 7주). 사거리·속도는 실제 무기 기준이다(부대표 참고). 7주 안에 전투기·함정을 새로 만들 수는 없으므로, 구매는 예비 전력 재가동·전시 인도로 본다. 함정 5턴, 스텔스기·요격 포대·조기경보기·폭격기 4턴.</li>
-<li>${MAXT}턴. 매 턴 양 진영이 같은 상황을 보고 동시에 명령한다. 서로의 명령은 모른다.</li>
+<li>${MAXT}턴. 매 턴 양 진영이 같은 상황을 보고 동시에 명령한다. 서로의 명령은 모른다. 명령을 넣는 동안에는 턴 시작 때 보이던 적만 보이고, 새 적의 발견·피해·요격·점령은 모두 확정한 뒤에 일어난다.</li>
 <li>직접 명령: 사람이 하는 판에서는 양쪽 모두 한 턴에 부대 ${CMDN}개만 직접 명령한다. 나머지는 고른 방침(공격·균형·수비)에 따라 참모가 움직인다. 생산과 "대기"는 세지 않는다. 상대 AI도 같은 제한을 받는다.</li>
 <li>적 공격 범위: 아군을 누르면 그 부대가 이번 턴에 맞을 수 있는 칸이, 적을 누르면 그 적이 칠 수 있는 칸이 붉게 나온다. 지금 보이는 적만 센다. 적의 탄약과 무장은 알 수 없어 최대 사거리로 잡는다. 예상 피해는 요격·회피를 뺀 값이다. 진한 붉은 칸(격파 위험)은 칠 수 있는 적의 예상 피해 합이 체력의 2배 이상이라는 뜻이다. 표시 메뉴에서 끌 수 있다.</li>
 <li>실행 순서: 방사·무장 설정 → 항공 이동 → 지상·해상 이동 → 작업 → 생산 주문 → 사격 → 항공 귀환.</li>
@@ -882,7 +888,7 @@ const TUT=[
   {sel:'#map',t:'지도',b:'색칠된 영역이 영토. 도시는 돈·병력을 만들고, 공장·정유소·발전소는 따로 표시된다. 칸에 마우스를 올리면 지형 방어 배수와 그 칸의 부대가 보인다. 두 손가락이나 휠로 확대하고 끌어서 움직인다. "표시"에서 부대를 입체 모형이나 기호로 바꾼다.'},
   {sel:'#map',t:'부대 선택',b:'아군 부대를 하나 누른다. 보병·기갑 같은 지상군부터 시작하면 쉽다.',w:'부대를 선택하면 다음으로 넘어간다',ok:()=>hum&&hum.sel},
   {sel:'#ucard',t:'부대 카드',b:'체력·탄약·연료·방어 배수가 나온다. 아래 버튼으로 공격·사격·공병 작업(진지·지뢰·건설)을 고른다. 지도에 밝게 표시된 칸이 이동 가능 범위.'},
-  {sel:'#map',t:'이동·공격',b:'표시된 칸을 누르면 이동 명령, 적을 누르면 공격 명령이 들어간다. 이 단계의 결과는 가상이다. 실제 결과는 확정 후 동시 실행에서 정해진다.',w:'명령을 하나 내리면 다음으로 넘어간다',ok:()=>hum&&hum.e.items.length>0},
+  {sel:'#map',t:'이동·공격',b:'표시된 칸을 누르면 이동 명령, 적을 누르면 공격 명령이 들어간다. 명령 중에는 화살표와 예상 피해만 보인다. 발견·피해·점령은 확정한 뒤 양쪽이 함께 움직이면서 정해진다.',w:'명령을 하나 내리면 다음으로 넘어간다',ok:()=>hum&&hum.e.items.length>0},
   {sel:'#map',t:'적 공격 범위',b:'아군을 누르면 지금 보이는 적에게 그 부대가 맞을 수 있는 칸이 붉게 나온다. 흰 칸은 안전하고, 진한 붉은 칸은 격파될 위험이 크다. 적을 누르면 그 적이 치는 범위가 나온다. 안 보이는 적은 표시되지 않는다.'},
   {sel:'#stf',t:'직접 명령과 참모',b:`한 턴에 직접 명령할 수 있는 부대는 ${CMDN}개다. 나머지는 참모가 움직인다. 여기서 공격·균형·수비 방침을 고른다. 지도의 옅은 점선이 참모 계획이다. 움직이기 싫은 부대는 부대 카드에서 "대기"를 누른다. "다음 부대"는 직접 명령할 만한 부대를 골라 준다.`},
   {sel:'#prodBtn',t:'생산 (P)',b:'유닛·탄약·시설을 산다. 탄약은 종류별로 생산 시간이 1~4턴 걸린다. 유닛은 병력도 소모한다. "동원·기타" 탭에서 부분·총동원을 선포하면 병력이 빨리 늘지만 지지도와 경제가 깎인다.'},

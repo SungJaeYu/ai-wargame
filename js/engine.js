@@ -259,11 +259,13 @@ const crossings=()=>{const o=[];for(let r=0;r<H;r++){const j=r*W+MID;if(!NOGO.ha
 /* ---------- sensing & identification ---------- */
 const isJ=j=>j.hp>0&&j.em&&(j.k==='jam'||j.k==='eww'&&!j.ld);
 const jamSet=memo(s=>{const js=state.units.filter(j=>isJ(j)&&j.s!==s),o=new Set();if(js.length)for(const u of alive(s))if(!u.ld&&js.some(j=>dist(j.i,u.i)<=JAM_R))o.add(u.id);return o});
+/* 사람이 명령을 넣는 중인 판인가(orderState). 이때는 턴 시작에 보이던 것만 보인다 */
+const setOf=s=>!!state.set&&state.__ps===s,seeS=memo(()=>new Set(state.see));
 const jammed=u=>!u.ld&&jamSet(u.s).has(u.id);
 const jamCov=memo(s=>{const v=new Set();for(const j of state.units)if(isJ(j)&&j.s!==s)for(const h of within(j.i,JAM_R))v.add(h);return v});
 const jamAt=(s,h)=>jamCov(s).has(h);
 const ev=u=>jammed(u)?1:Math.max(1,U[u.k].vis+(!isA(u)&&(state.m[u.i]==='h'||state.m[u.i]==='m')?1:0)-wx().v);
-const vision=memo(s=>{const v=new Set();for(const u of alive(s)){if(u.ld)continue;for(const j of within(u.i,ev(u)))v.add(j)}for(const c of state.cities)if(c.o===s){v.add(c.i);NB[c.i].forEach(j=>v.add(j))}return v});
+const vision=memo(s=>{if(setOf(s))return new Set(state.fog);const v=new Set();for(const u of alive(s)){if(u.ld)continue;for(const j of within(u.i,ev(u)))v.add(j)}for(const c of state.cities)if(c.o===s){v.add(c.i);NB[c.i].forEach(j=>v.add(j))}return v});
 function radR(u,lw){
   if(!u.em||u.ld||u.hp<=0)return 0;const jm=jammed(u);
   if(u.k==='rdr')return lw?(jm?1:2):(jm?3:RDR_RAD);
@@ -289,7 +291,7 @@ function eyes(s,e){
 function surfR(u){if(!u.em||u.ld||u.hp<=0)return 0;const jm=jammed(u);return u.k==='rdr'?(jm?3:RDR_RAD):u.k==='ddg'?(jm?3:6):u.k==='aew'?(jm?4:12):0}
 const sonar=(s,e)=>alive(s).some(u=>isN(u)&&dist(u.i,e.i)<=(u.k==='ffg'||u.k==='ssk'?2:1));
 function sees(s,e){
-  if(e.hp<=0||e.cr)return false;if(e.s===s)return true;if(isFac(e))return true;
+  if(e.hp<=0||e.cr)return false;if(e.s===s)return true;if(isFac(e))return true;if(setOf(s))return seeS(s).has(e.id);
   if(e.k==='ssk')return!!e.rv||sonar(s,e);
   if(e.k==='sof'&&!e.rv)return alive(s).some(u=>!isA(u)&&dist(u.i,e.i)<=1);
   if(e.em&&!e.ld)return true;
@@ -308,6 +310,7 @@ const RU=x=>x._r||x;
 const ptag=e=>e._r?`${e.id}(${SIG[e._r.k]} 신호)`:`${e.id}(${U[e.k].n})`;
 const visP=memo(s=>visE(s).map(e=>pv(s,e)));
 function updateSeen(){
+  if(state.set)return;
   let ch=0;
   for(const c of state.units)if(c.cr&&c.hp>0){const v=byId(c.cr);if(!v||v.hp<=0){c.hp=0;c.cr=null;if(v)v.car=null;for(const x of['B','R'])state.ev[x].push(`턴${state.turn} ${U[v.k].n} ${v.id} 손실, 탑재한 ${c.id}(${U[c.k].n})도 손실`);ch=1}}
   for(const s of(state.__ps?[state.__ps]:['B','R'])){
@@ -397,6 +400,7 @@ function moveG(u,dest,R){
 }
 function capAt(u){
   if(u.hp<=0||!isG(u))return'';const c=cityAt(u.i),o=[];
+  if(state.set){if(c&&c.o!==u.s)o.push(`${c.n} 점령 예정`);if(MAN.has(u.k))for(const f of state.units)if(f.hp>0&&isFac(f)&&f.s!==u.s&&f.i===u.i)o.push(`${U[f.k].n} 장악 예정`);return o.join(', ')}
   if(c&&c.o!==u.s){c.o=u.s;o.push(`${c.n} 점령`);if(c.hq&&c.hq!==u.s)state.over={w:u.s,how:`${SN[c.hq]} 본부 점령`}}
   if(MAN.has(u.k)||u.k==='sof')for(const f of state.units)if(f.hp>0&&isFac(f)&&f.s!==u.s&&f.i===u.i){if(u.k==='sof'){f.hp=Math.max(0,f.hp-4);o.push(`${U[f.k].n} 사보타주 4 피해`)}else{f.s=u.s;f.hp=Math.max(1,Math.ceil(f.hp/2));o.push(`${U[f.k].n} 장악`)}}
   return o.join(', ');
@@ -415,6 +419,7 @@ function airStep(m){
   const nx=m.p[m.k];
   if(m.k===m.p.length-1&&friendAir(u,nx)){m.done=1;return}
   m.k++;u.i=nx;u.mp++;u.ld=0;u.mv=1;bump();
+  if(state.set){m.done=m.k>=m.p.length;return}   // 요격은 확정 뒤에 일어난다
   const slow=SLOW.has(u.k);
   for(const z of alive(foe(u.s))){
     if(z.sh<=0||(m.fired.has(z.id)&&!(slow&&!m.fired.has(z.id+'#2'))))continue;
@@ -449,8 +454,8 @@ function moveA(u,dest){
 
 /* ---------- combat ---------- */
 function adFire(z,a){
-  const isS=z.k==='sam'||z.k==='ddg',isI=z.k==='itc',jm=(isS||isI)&&jammed(z),lw=low(a);
-  const p=isS?(SAM_P[a.k]||.6)*(lw?.6:1)*(jm?.6:1):isI?(ICD[a.k]||0)*(jm?.6:1)*(.3+.7*wx().dr):(SHD_P[a.k]||.4);
+  const isS=z.k==='sam'||z.k==='ddg',isI=z.k==='itc',jm=(isS||isI)&&jammed(z);
+  const p=adP(z,a);
   const hit=rnd()<p,d=hit?(isS?5+Math.floor(rnd()*3):3+Math.floor(rnd()*3)):0;
   a.hp=Math.max(0,a.hp-d);z.sh--;useM(z,isS?'sm':isI?'iq':'sr');if(!isI){z.rv=1;state.idf[a.s][z.id]=1}bump();
   const res=hit?(a.hp<=0?'격추':`명중 ${d}`):'회피',w=U[z.k].n,vb=isS?'요격':isI?'드론 요격':'사격';
@@ -585,9 +590,23 @@ function duel2(a,e){
   const r=duel(a,e);
   return{kind:'air',d:r.lose===e?r.d:0,r:r.lose===a?r.d:0,kill:e.hp<=0,lost:a.hp<=0,ex:r.why+(r.win?` → ${r.win.id} 승리`:'')};
 }
+/* 명령을 넣는 중의 공격: 탄과 행동만 쓰고 피해는 예상치로만 센다. 주사위를 굴리지 않는다. state.aim에 표적별 예상 피해를 모은다 */
+const adP=(z,a)=>{const S=z.k==='sam'||z.k==='ddg',I=z.k==='itc',j=(S||I)&&jammed(z);return S?(SAM_P[a.k]||.6)*(low(a)?.6:1)*(j?.6:1):I?(ICD[a.k]||0)*(j?.6:1)*(.3+.7*wx().dr):(SHD_P[a.k]||.4)};
+function aim(a,e,kind){
+  const o={kind,set:1,d:0,r:0,kill:false,lost:false};
+  if(kind==='sam'||kind==='aaa'){o.p=adP(a,e);o.d=Math.round(o.p*(kind==='sam'?6:4));a.sh--;useM(a,kind==='sam'?'sm':a.k==='itc'?'iq':'sr')}
+  else if(kind==='air'&&isF(e))o.duel=1;
+  else{
+    if((kind==='msl'||kind==='rkt')&&mg(a,KMU[kind])>0&&mdef(a.s,e).ids.length>0){useM(a,KMU[kind]);a._sv=1}
+    const x=resolve(a,e,kind);o.d=x.d;o.r=x.r;delete a._sv;
+  }
+  a.fi=1;if(!isA(a))a.mv=1;else if(kind==='kami')a.mp=mvOf(a);
+  const t=(state.aim??={})[e.id]??={n:0,d:0};t.n++;t.d+=o.d;bump();return o;
+}
 function fight(a,e,kind){
   if(REC)ord(a.id).at={e:e.id,k:kind};
   const wasK=idd(a.s,e);
+  if(state.set&&(kind==='sam'||kind==='aaa'))return aim(a,e,kind);
   if(kind==='sam'||kind==='aaa'){const x=adFire(a,e);a.fi=1;a.mv=1;bump();updateSeen();return{kind,d:x.d,r:0,hit:x.hit,kill:x.kill,lost:false}}
   let ex='';
   if(kind==='strike'&&isF(a)){a._sv=cntSt(a,'agm')>=2?1:0;if(a._sv)useSt(a,'agm')}
@@ -595,6 +614,7 @@ function fight(a,e,kind){
   if(isN(a))a.rv=1;
   if(!isF(a)){if(kind==='ssm')useM(a,'as');else if(KMU[kind])useM(a,KMU[kind])}
   if(a.k==='hel')useM(a,'at');
+  if(state.set)return aim(a,e,kind);
   if(kind==='air'&&isF(e)){
     const r=duel2(a,e);a.fi=1;bump();updateSeen();return r;
   }
@@ -641,7 +661,7 @@ function fight(a,e,kind){
    loot: 적 도시를 처음 점령할 때 산업 1당 얻는 자금, lose: 도시를 잃을 때 지지도, cas·kil: 부대 값어치당 지지도 증감 */
 const VIC={hold:.65,turns:3,mg:.06,loot:6,lose:{town:3,city:5,big:9},gain:.6,cas:26,kil:36};
 const cityPt=c=>c.hq?3:c.kind==='town'?1:2,holdPt=s=>state.cities.reduce((a,c)=>a+(c.o===s?cityPt(c):0),0),share=s=>holdPt(s)/state.cities.reduce((a,c)=>a+cityPt(c),0);
-function checkOver(){if(state.over)return;for(const s of['B','R'])if(!state.units.some(u=>u.hp>0&&u.s===s&&MAN.has(u.k))){state.over={w:foe(s),how:`${SN[s]} 기동 부대 전멸`};return}}
+function checkOver(){if(state.over||state.set)return;for(const s of['B','R'])if(!state.units.some(u=>u.hp>0&&u.s===s&&MAN.has(u.k))){state.over={w:foe(s),how:`${SN[s]} 기동 부대 전멸`};return}}
 function baseU(id,s,k,i,x={}){
   const mz={};for(const t in MAG[k]||{})mz[t]=MAG[k][t];
   const u={id,s,k,hp:U[k].hp,i,mv:0,fi:0,mp:0,em:['sam','rdr','dcy','aew','ddg','abm'].includes(k)?1:0,rv:0,sh:k==='abm'||k==='itc'?3:['sam','shd','ddg','ffg'].includes(k)?2:0,fu:U[k].fuel||0,ld:U[k].d==='a'?1:0,mz,gs:k==='tnk'?4:0,car:null,cr:null,mn:k==='eng'?3:SMN[k]||0,sig:'',pt:0,cg:k==='mnt'?3:0,mt:0,rx:0,nl:null,lo:null,st:null,...x};
@@ -724,7 +744,7 @@ function buy(s,k){
   if(MPC[k])e.mp=Math.round((e.mp-MPC[k])*10)/10;
   if(k.startsWith('cov:'))(state.covU??={})[s]=state.turn;
   if(k==='cyb'){
-    (state.cyU??={})[s]=state.turn;const o=state.eco[foe(s)];let txt='사이버 작전: ';
+    (state.cyU??={})[s]=state.turn;if(state.set)return{txt:`사이버 작전 주문 (${pr})`};const o=state.eco[foe(s)];let txt='사이버 작전: ';
     if(rnd()<.55){o.cy=2;txt+=`${SN[foe(s)]} 전력망 교란 성공(2턴간 발전 -40%)`}else txt+='실패';
     if(rnd()<.3){e.intl=Math.max(0,e.intl-3);txt+=' · 배후 발각, 국제 여론 -3'}
     state.pev.push({s,pol:txt});return{txt:`${txt} (${pr})`};
@@ -960,6 +980,13 @@ function planState(s){
   c.__ps=s;c.rs=Math.imul((c.seed^0x51ed27)+c.turn*97+(s==='B'?1:2),1597334677)|0;
   return c;
 }
+/* 사람이 명령을 넣는 판. 숨은 적은 빠져 있고, 시야와 보이는 적은 턴 시작 그대로다. 내 이동·작업·생산은 미리 얹어 보여주지만
+   발견·피해·요격·점령은 여기서 일어나지 않는다. 모두 확정한 뒤 resolveGen에서 양쪽이 함께 처리한다. hid는 숨은 적의 수(부대 목록의 "미확인") */
+function orderState(s){
+  const see=visE(s).map(e=>e.id),fog=[...vision(s)],v=new Set(see),hid={g:0,a:0,n:0};
+  for(const e of alive(foe(s)))if(!v.has(e.id)&&!isFac(e))hid[isA(e)?'a':isN(e)?'n':'g']++;
+  return Object.assign(planState(s),{set:1,see,fog,hid,aim:{}});
+}
 /* 규칙 AI 파라미터: 스타일별 기본값 + 에이전트별 덮어쓰기 */
 const PDEF={
   A:{adv:1.6,terr:6,thr:1.5,atkM:1.6,city:14,hqDef:8,infDef:2,cmdP:1,supP:1.5,airRisk:4,airThr:2,lmThr:12,mslThr:12,strM:1,teamThr:4,civA:.8,civI:2,spgHold:0,samAgg:1,airIdle:1,
@@ -1194,7 +1221,7 @@ function engDo(u,ty,h){
   else if(ty==='rep'){const f=state.units.find(x=>x.hp>0&&x.s===s&&(isFac(x)||x.k==='wing'||x.k==='dep')&&x.i===h&&(x.hp<U[x.k].hp||x.rw>0));const d=Math.min(4,U[f.k].hp-f.hp);f.hp+=d;if(f.rw){f.rw=0;txt+=' 활주로 복구'}state.eco[s].m-=4;txt+=` ${U[f.k].n} +${d} (4 지출)`}
   else if(BUILD[ty]){const b=BUILD[ty];state.eco[s].m-=b.c;const t=state.m[h]==='a'?2:b.t;state.units.push(mkUnit(s,'site',h,{bt:b.k,bl:t}));txt+=` (${b.c} 지출, ${t}턴 뒤 완공)`;state.ev[s].push(`턴${state.turn} ${b.n} 착공 @${lab(h)}`)}
   else if(ty==='load'){const x=state.units.find(y=>y.hp>0&&y.s===s&&!y.cr&&(u.k==='trn'?(y.k==='abn'||y.k==='sof'):MAN.has(y.k))&&!y.mv&&y.i===h);x.cr=u.id;x.i=u.i;u.car=x.id;txt+=` ${x.id}(${U[x.k].n})`}
-  else if(ty==='unload'||ty==='drop'){const x=byId(u.car);x.cr=null;u.car=null;x.i=h;x.mv=1;x.fi=1;txt+=` ${x.id}(${U[x.k].n})`;const c=cityAt(h);if(c&&c.o!==s){c.o=s;txt+=` · ${c.n} 점령`;if(c.hq&&c.hq!==s)state.over={w:s,how:`${SN[c.hq]} 본부 점령`}}for(const y of[s,o])state.ev[y].push(`턴${state.turn} ${y===s?'아군':'적'} ${ty==='drop'?'공수 강하':'상륙'}: ${y===s?x.id:'적 부대'} @${lab(h)}`)}
+  else if(ty==='unload'||ty==='drop'){const x=byId(u.car);x.cr=null;u.car=null;x.i=h;x.mv=1;x.fi=1;txt+=` ${x.id}(${U[x.k].n})`;const c=cityAt(h);if(c&&c.o!==s&&state.set)txt+=` · ${c.n} 점령 예정`;else if(c&&c.o!==s){c.o=s;txt+=` · ${c.n} 점령`;if(c.hq&&c.hq!==s)state.over={w:s,how:`${SN[c.hq]} 본부 점령`}}for(const y of[s,o])state.ev[y].push(`턴${state.turn} ${y===s?'아군':'적'} ${ty==='drop'?'공수 강하':'상륙'}: ${y===s?x.id:'적 부대'} @${lab(h)}`)}
   u.fi=1;if(!isA(u))u.mv=1;bump();updateSeen();
   if(REC)ord(u.id).act={ty,h};
   return{txt};

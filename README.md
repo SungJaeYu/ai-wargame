@@ -16,7 +16,7 @@
 - `python/wargame_env.py` — Python Gym 스타일 래퍼 (유닛 단위 명령)
 - `python/macro_env.py`, `python/train_reinforce.py` — 강화학습 베이스라인 (작전 태세 선택, numpy만 사용)
 - `tools/tune.js`(진화), `tools/surface.js`(반응표면), `tools/validate.js` — 규칙 AI 파라미터 탐색·검증. 탐색 범위는 `tools/space.js`
-- `tests/ai.js`, `tests/modern.js`, `tests/rules.js`(무작위 명령으로 규칙 위반 찾기), `tests/staff.js`(직접 명령 제한과 참모), `tests/range.js`(적 공격 범위), `tests/icons.js`, `tests/view.js` — 검사
+- `tests/ai.js`, `tests/modern.js`, `tests/rules.js`(무작위 명령으로 규칙 위반 찾기), `tests/staff.js`(직접 명령 제한과 참모), `tests/range.js`(적 공격 범위), `tests/orders.js`(명령 중에는 아무 일도 일어나지 않음), `tests/icons.js`, `tests/view.js` — 검사
 
 ## 실행
 
@@ -88,6 +88,8 @@ WG.step({B: orders, R: orders})      // {obs, reward, done, info}
 새 시드 71001~71008 라운드로빈(맵 8종, 에이전트당 80판, 무승부 0.5) 평균 점수: tP 0.93, tC 0.56, tA 0.53, tS 0.53, ruleA 0.29, ruleD 0.16. 오차 약 ±0.1. tC·tA·tS 사이의 순위는 확정할 수 없다.
 
 같은 240판의 끝난 방식: 정부 붕괴 42%, 거점 장악 34%, 판정승 12%, 무승부 9%, 수도 점령·전멸 3%. 평균 19.3턴.
+
+명령 입력: 사람은 `orderState`가 만든 판에서 명령한다. 숨은 적은 빠져 있고, 보이는 적과 시야는 턴 시작 그대로다. 이동은 화살표, 공격은 화살표와 예상 피해로만 보인다. 발견·피해·요격·점령은 확정한 뒤 `resolveGen`에서 양쪽이 함께 처리한다(이동 → 작업 → 생산 → 사격). AI도 자기 진영이 아는 것만으로 계획하므로 양쪽 조건이 같다. `tests/orders.js`가 이를 확인한다.
 
 직접 명령 제한: 사람이 하는 판에서는 양쪽 모두 한 턴에 부대 8개(`CMDN`)만 직접 명령한다. 나머지는 방침(공격·균형·수비)에 따라 참모(`staffPlan`)가 움직인다. 상대 AI는 `cmdPlan`이 자기 계획 가운데 참모와 다른 명령만 중요한 순서로 8개 고른다. AI끼리의 관전·벤치마크에는 제한이 없다.
 
